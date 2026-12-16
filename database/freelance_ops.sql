@@ -1,0 +1,456 @@
+/* =====================================================================
+   FREELANCEOPS - Script de base de datos (SQL Server 2016+)
+   Tablas, restricciones, �ndices, vistas, procedimientos y datos iniciales
+   ===================================================================== */
+
+CREATE DATABASE FreelanceOps;
+GO
+USE FreelanceOps;
+GO
+
+/* =========================
+   1. TABLAS
+   ========================= */
+
+-- Cat�logo de servicios y extras (precios "desde")
+CREATE TABLE dbo.Servicio (
+    Id           INT IDENTITY(1,1) PRIMARY KEY,
+    Nombre       NVARCHAR(100)  NOT NULL UNIQUE,
+    Descripcion  NVARCHAR(300)  NULL,
+    Tipo         VARCHAR(10)    NOT NULL CONSTRAINT CK_Servicio_Tipo CHECK (Tipo IN ('SERVICIO','EXTRA')),
+    PrecioBase   DECIMAL(10,2)  NOT NULL CONSTRAINT CK_Servicio_Precio CHECK (PrecioBase >= 0),
+    Activo       BIT            NOT NULL DEFAULT 1
+);
+
+CREATE TABLE dbo.Cliente (
+    Id             INT IDENTITY(1,1) PRIMARY KEY,
+    Nombre         NVARCHAR(120)  NOT NULL,
+    Empresa        NVARCHAR(150)  NULL,
+    Telefono       VARCHAR(15)    NULL,          -- WhatsApp, 9 d�gitos sin +51
+    Email          VARCHAR(120)   NULL,
+    Rubro          NVARCHAR(80)   NULL,
+    Origen         VARCHAR(20)    NULL CONSTRAINT CK_Cliente_Origen
+                   CHECK (Origen IN ('REFERIDO','FLYER','REDES','PORTAFOLIO','OTRO')),
+    Notas          NVARCHAR(500)  NULL,
+    FechaRegistro  DATETIME2      NOT NULL DEFAULT SYSDATETIME(),
+    Activo         BIT            NOT NULL DEFAULT 1
+);
+
+CREATE TABLE dbo.Cotizacion (
+    Id              INT IDENTITY(1,1) PRIMARY KEY,
+    Codigo          AS ('COT-' + RIGHT('00000' + CAST(Id AS VARCHAR(10)), 5)) PERSISTED,
+    ClienteId       INT            NOT NULL REFERENCES dbo.Cliente(Id),
+    Fecha           DATE           NOT NULL DEFAULT CAST(GETDATE() AS DATE),
+    FechaValidez    DATE           NOT NULL DEFAULT DATEADD(DAY, 15, CAST(GETDATE() AS DATE)),
+    Estado          VARCHAR(10)    NOT NULL DEFAULT 'BORRADOR' CONSTRAINT CK_Cotizacion_Estado
+                    CHECK (Estado IN ('BORRADOR','ENVIADA','ACEPTADA','RECHAZADA','VENCIDA')),
+    Descuento       DECIMAL(10,2)  NOT NULL DEFAULT 0 CONSTRAINT CK_Cotizacion_Descuento CHECK (Descuento >= 0),
+    Observaciones   NVARCHAR(1000) NULL,
+    FechaRespuesta  DATETIME2      NULL
+);
+
+CREATE TABLE dbo.CotizacionDetalle (
+    Id              INT IDENTITY(1,1) PRIMARY KEY,
+    CotizacionId    INT            NOT NULL REFERENCES dbo.Cotizacion(Id) ON DELETE CASCADE,
+    ServicioId      INT            NULL REFERENCES dbo.Servicio(Id),   -- NULL = �tem personalizado
+    Descripcion     NVARCHAR(300)  NOT NULL,
+    Cantidad        INT            NOT NULL DEFAULT 1 CONSTRAINT CK_Detalle_Cantidad CHECK (Cantidad > 0),
+    PrecioUnitario  DECIMAL(10,2)  NOT NULL CONSTRAINT CK_Detalle_Precio CHECK (PrecioUnitario >= 0),
+    Subtotal        AS (Cantidad * PrecioUnitario) PERSISTED
+);
+
+CREATE TABLE dbo.Proyecto (
+    Id                    INT IDENTITY(1,1) PRIMARY KEY,
+    CotizacionId          INT            NOT NULL UNIQUE REFERENCES dbo.Cotizacion(Id),
+    ClienteId             INT            NOT NULL REFERENCES dbo.Cliente(Id),
+    Nombre                NVARCHAR(150)  NOT NULL,
+    MontoTotal            DECIMAL(10,2)  NOT NULL CONSTRAINT CK_Proyecto_Monto CHECK (MontoTotal > 0),
+    Estado                VARCHAR(25)    NOT NULL DEFAULT 'ESPERANDO_CONTENIDO' CONSTRAINT CK_Proyecto_Estado
+                          CHECK (Estado IN ('ESPERANDO_CONTENIDO','EN_DESARROLLO','EN_REVISION','ENTREGADO','CANCELADO')),
+    FechaInicio           DATE           NOT NULL DEFAULT CAST(GETDATE() AS DATE),
+    FechaEntregaEstimada  DATE           NULL,
+    FechaEntrega          DATE           NULL,
+    UrlProduccion         VARCHAR(250)   NULL,
+    Notas                 NVARCHAR(1000) NULL
+);
+
+CREATE TABLE dbo.Pago (
+    Id          INT IDENTITY(1,1) PRIMARY KEY,
+    ProyectoId  INT            NOT NULL REFERENCES dbo.Proyecto(Id),
+    Fecha       DATE           NOT NULL DEFAULT CAST(GETDATE() AS DATE),
+    Monto       DECIMAL(10,2)  NOT NULL CONSTRAINT CK_Pago_Monto CHECK (Monto > 0),
+    Metodo      VARCHAR(15)    NOT NULL CONSTRAINT CK_Pago_Metodo
+                CHECK (Metodo IN ('YAPE','PLIN','TRANSFERENCIA','EFECTIVO','OTRO')),
+    Concepto    VARCHAR(10)    NOT NULL CONSTRAINT CK_Pago_Concepto
+                CHECK (Concepto IN ('ADELANTO','PARCIAL','FINAL')),
+    Nota        NVARCHAR(300)  NULL
+);
+
+-- Periodo de mantenimiento gratis y cuota posterior
+CREATE TABLE dbo.Mantenimiento (
+    Id              INT IDENTITY(1,1) PRIMARY KEY,
+    ProyectoId      INT            NOT NULL UNIQUE REFERENCES dbo.Proyecto(Id),
+    FechaInicio     DATE           NOT NULL,
+    FechaFinGratis  DATE           NOT NULL,
+    CuotaMensual    DECIMAL(10,2)  NULL CONSTRAINT CK_Mant_Cuota CHECK (CuotaMensual >= 0),
+    Activo          BIT            NOT NULL DEFAULT 1,
+    CONSTRAINT CK_Mant_Fechas CHECK (FechaFinGratis >= FechaInicio)
+);
+
+-- Dominios, hosting y otras renovaciones de cada cliente
+CREATE TABLE dbo.Vencimiento (
+    Id                INT IDENTITY(1,1) PRIMARY KEY,
+    ProyectoId        INT            NOT NULL REFERENCES dbo.Proyecto(Id),
+    Tipo              VARCHAR(10)    NOT NULL CONSTRAINT CK_Venc_Tipo CHECK (Tipo IN ('DOMINIO','HOSTING','OTRO')),
+    Descripcion       NVARCHAR(200)  NOT NULL,          -- ej: miempresa.com
+    FechaVencimiento  DATE           NOT NULL,
+    Monto             DECIMAL(10,2)  NULL,
+    PagaCliente       BIT            NOT NULL DEFAULT 1,
+    Renovado          BIT            NOT NULL DEFAULT 0
+);
+GO
+
+/* =========================
+   2. �NDICES
+   ========================= */
+CREATE INDEX IX_Cotizacion_Cliente      ON dbo.Cotizacion(ClienteId);
+CREATE INDEX IX_Cotizacion_Estado       ON dbo.Cotizacion(Estado, FechaValidez);
+CREATE INDEX IX_Detalle_Cotizacion      ON dbo.CotizacionDetalle(CotizacionId);
+CREATE INDEX IX_Proyecto_Cliente        ON dbo.Proyecto(ClienteId);
+CREATE INDEX IX_Pago_Proyecto           ON dbo.Pago(ProyectoId) INCLUDE (Monto);
+CREATE INDEX IX_Pago_Fecha              ON dbo.Pago(Fecha) INCLUDE (Monto);
+CREATE INDEX IX_Vencimiento_Fecha       ON dbo.Vencimiento(Renovado, FechaVencimiento);
+GO
+
+/* =========================
+   3. VISTAS
+   ========================= */
+
+-- Resumen de cotizaciones con totales
+CREATE OR ALTER VIEW dbo.vw_CotizacionesResumen AS
+SELECT
+    co.Id,
+    co.Codigo,
+    cl.Nombre                                   AS Cliente,
+    cl.Empresa,
+    co.Fecha,
+    co.FechaValidez,
+    co.Estado,
+    ISNULL(SUM(d.Subtotal), 0)                  AS Subtotal,
+    co.Descuento,
+    ISNULL(SUM(d.Subtotal), 0) - co.Descuento   AS Total
+FROM dbo.Cotizacion co
+JOIN dbo.Cliente cl            ON cl.Id = co.ClienteId
+LEFT JOIN dbo.CotizacionDetalle d ON d.CotizacionId = co.Id
+GROUP BY co.Id, co.Codigo, cl.Nombre, cl.Empresa, co.Fecha, co.FechaValidez, co.Estado, co.Descuento;
+GO
+
+-- Qui�n te debe y cu�nto
+CREATE OR ALTER VIEW dbo.vw_SaldosPendientes AS
+SELECT
+    p.Id                                      AS ProyectoId,
+    p.Nombre                                  AS Proyecto,
+    cl.Nombre                                 AS Cliente,
+    cl.Telefono,
+    CASE WHEN cl.Telefono IS NOT NULL
+         THEN 'https://wa.me/51' + cl.Telefono END AS LinkWhatsApp,
+    p.Estado,
+    p.MontoTotal,
+    ISNULL(pg.Pagado, 0)                      AS Pagado,
+    p.MontoTotal - ISNULL(pg.Pagado, 0)       AS Saldo
+FROM dbo.Proyecto p
+JOIN dbo.Cliente cl ON cl.Id = p.ClienteId
+OUTER APPLY (SELECT SUM(Monto) AS Pagado FROM dbo.Pago WHERE ProyectoId = p.Id) pg
+WHERE p.Estado <> 'CANCELADO'
+  AND p.MontoTotal - ISNULL(pg.Pagado, 0) > 0;
+GO
+
+-- Dinero cobrado por mes
+CREATE OR ALTER VIEW dbo.vw_IngresosPorMes AS
+SELECT
+    YEAR(Fecha)   AS Anio,
+    MONTH(Fecha)  AS Mes,
+    COUNT(*)      AS CantidadPagos,
+    SUM(Monto)    AS Total
+FROM dbo.Pago
+GROUP BY YEAR(Fecha), MONTH(Fecha);
+GO
+
+-- Qu� servicios vendes m�s (cotizaciones aceptadas)
+CREATE OR ALTER VIEW dbo.vw_VentasPorServicio AS
+SELECT
+    ISNULL(s.Nombre, N'�tems personalizados')  AS Servicio,
+    COUNT(*)                                    AS VecesVendido,
+    SUM(d.Subtotal)                             AS MontoVendido
+FROM dbo.CotizacionDetalle d
+JOIN dbo.Cotizacion co   ON co.Id = d.CotizacionId AND co.Estado = 'ACEPTADA'
+LEFT JOIN dbo.Servicio s ON s.Id = d.ServicioId
+GROUP BY ISNULL(s.Nombre, N'�tems personalizados');
+GO
+
+-- Cotizaciones enviadas vs aceptadas por mes
+CREATE OR ALTER VIEW dbo.vw_TasaConversion AS
+SELECT
+    YEAR(Fecha)   AS Anio,
+    MONTH(Fecha)  AS Mes,
+    COUNT(*)      AS Enviadas,
+    SUM(CASE WHEN Estado = 'ACEPTADA' THEN 1 ELSE 0 END) AS Aceptadas,
+    CAST(100.0 * SUM(CASE WHEN Estado = 'ACEPTADA' THEN 1 ELSE 0 END) / COUNT(*) AS DECIMAL(5,2)) AS TasaPct
+FROM dbo.Cotizacion
+WHERE Estado <> 'BORRADOR'
+GROUP BY YEAR(Fecha), MONTH(Fecha);
+GO
+
+/* =========================
+   4. PROCEDIMIENTOS ALMACENADOS
+   ========================= */
+
+-- Convierte una cotizaci�n en proyecto (transaccional)
+CREATE OR ALTER PROCEDURE dbo.sp_AceptarCotizacion
+    @CotizacionId          INT,
+    @NombreProyecto        NVARCHAR(150),
+    @FechaEntregaEstimada  DATE = NULL,
+    @ProyectoId            INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Estado VARCHAR(10), @ClienteId INT, @FechaValidez DATE,
+            @Descuento DECIMAL(10,2), @Total DECIMAL(10,2);
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT @Estado = Estado, @ClienteId = ClienteId,
+               @FechaValidez = FechaValidez, @Descuento = Descuento
+        FROM dbo.Cotizacion WITH (UPDLOCK, HOLDLOCK)
+        WHERE Id = @CotizacionId;
+
+        IF @Estado IS NULL
+            THROW 50001, N'La cotizaci�n no existe.', 1;
+        IF @Estado NOT IN ('BORRADOR','ENVIADA')
+            THROW 50002, N'Solo se pueden aceptar cotizaciones en BORRADOR o ENVIADA.', 1;
+        IF @FechaValidez < CAST(GETDATE() AS DATE)
+            THROW 50003, N'La cotizaci�n est� vencida. Actualiza la fecha de validez.', 1;
+
+        SELECT @Total = SUM(Subtotal) FROM dbo.CotizacionDetalle WHERE CotizacionId = @CotizacionId;
+
+        IF @Total IS NULL
+            THROW 50004, N'La cotizaci�n no tiene �tems.', 1;
+
+        SET @Total = @Total - @Descuento;
+        IF @Total <= 0
+            THROW 50005, N'El total de la cotizaci�n debe ser mayor a 0.', 1;
+
+        UPDATE dbo.Cotizacion
+        SET Estado = 'ACEPTADA', FechaRespuesta = SYSDATETIME()
+        WHERE Id = @CotizacionId;
+
+        INSERT INTO dbo.Proyecto (CotizacionId, ClienteId, Nombre, MontoTotal, FechaEntregaEstimada)
+        VALUES (@CotizacionId, @ClienteId, @NombreProyecto, @Total, @FechaEntregaEstimada);
+
+        SET @ProyectoId = SCOPE_IDENTITY();
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- Registra un pago validando que no exceda el saldo
+CREATE OR ALTER PROCEDURE dbo.sp_RegistrarPago
+    @ProyectoId  INT,
+    @Monto       DECIMAL(10,2),
+    @Metodo      VARCHAR(15),
+    @Concepto    VARCHAR(10),
+    @Fecha       DATE = NULL,
+    @Nota        NVARCHAR(300) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Estado VARCHAR(25), @MontoTotal DECIMAL(10,2), @Pagado DECIMAL(10,2);
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT @Estado = Estado, @MontoTotal = MontoTotal
+        FROM dbo.Proyecto WITH (UPDLOCK, HOLDLOCK)
+        WHERE Id = @ProyectoId;
+
+        IF @Estado IS NULL
+            THROW 50011, N'El proyecto no existe.', 1;
+        IF @Estado = 'CANCELADO'
+            THROW 50012, N'No se pueden registrar pagos en un proyecto cancelado.', 1;
+        IF @Monto IS NULL OR @Monto <= 0
+            THROW 50013, N'El monto debe ser mayor a 0.', 1;
+
+        SELECT @Pagado = ISNULL(SUM(Monto), 0) FROM dbo.Pago WHERE ProyectoId = @ProyectoId;
+
+        IF @Pagado + @Monto > @MontoTotal
+            THROW 50014, N'El pago supera el saldo pendiente del proyecto.', 1;
+
+        INSERT INTO dbo.Pago (ProyectoId, Fecha, Monto, Metodo, Concepto, Nota)
+        VALUES (@ProyectoId, ISNULL(@Fecha, CAST(GETDATE() AS DATE)), @Monto, @Metodo, @Concepto, @Nota);
+
+        COMMIT TRANSACTION;
+
+        SELECT SCOPE_IDENTITY()                   AS PagoId,
+               @MontoTotal                        AS MontoTotal,
+               @Pagado + @Monto                   AS Pagado,
+               @MontoTotal - (@Pagado + @Monto)   AS Saldo;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- Marca el proyecto como entregado e inicia el mantenimiento
+CREATE OR ALTER PROCEDURE dbo.sp_EntregarProyecto
+    @ProyectoId     INT,
+    @UrlProduccion  VARCHAR(250) = NULL,
+    @FechaEntrega   DATE = NULL,
+    @MesesGratis    INT = 6,
+    @CuotaMensual   DECIMAL(10,2) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Estado VARCHAR(25);
+    SET @FechaEntrega = ISNULL(@FechaEntrega, CAST(GETDATE() AS DATE));
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT @Estado = Estado FROM dbo.Proyecto WITH (UPDLOCK, HOLDLOCK) WHERE Id = @ProyectoId;
+
+        IF @Estado IS NULL
+            THROW 50021, N'El proyecto no existe.', 1;
+        IF @Estado IN ('ENTREGADO','CANCELADO')
+            THROW 50022, N'El proyecto ya fue entregado o est� cancelado.', 1;
+        IF @MesesGratis < 0
+            THROW 50023, N'Los meses gratis no pueden ser negativos.', 1;
+
+        UPDATE dbo.Proyecto
+        SET Estado = 'ENTREGADO',
+            FechaEntrega = @FechaEntrega,
+            UrlProduccion = ISNULL(@UrlProduccion, UrlProduccion)
+        WHERE Id = @ProyectoId;
+
+        IF @MesesGratis > 0 OR @CuotaMensual IS NOT NULL
+            INSERT INTO dbo.Mantenimiento (ProyectoId, FechaInicio, FechaFinGratis, CuotaMensual)
+            VALUES (@ProyectoId, @FechaEntrega, DATEADD(MONTH, @MesesGratis, @FechaEntrega), @CuotaMensual);
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- Dominios/hosting por renovar y mantenimientos gratis por terminar
+CREATE OR ALTER PROCEDURE dbo.sp_ProximosVencimientos
+    @Dias INT = 30
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @Hoy DATE = CAST(GETDATE() AS DATE);
+    DECLARE @Limite DATE = DATEADD(DAY, @Dias, @Hoy);
+
+    SELECT v.Tipo,
+           cl.Nombre                                AS Cliente,
+           cl.Telefono,
+           p.Nombre                                 AS Proyecto,
+           v.Descripcion,
+           v.FechaVencimiento                       AS Fecha,
+           DATEDIFF(DAY, @Hoy, v.FechaVencimiento)  AS DiasRestantes,   -- negativo = ya venci�
+           v.Monto
+    FROM dbo.Vencimiento v
+    JOIN dbo.Proyecto p ON p.Id = v.ProyectoId
+    JOIN dbo.Cliente cl ON cl.Id = p.ClienteId
+    WHERE v.Renovado = 0
+      AND v.FechaVencimiento <= @Limite
+
+    UNION ALL
+
+    SELECT 'FIN_MANT_GRATIS',
+           cl.Nombre,
+           cl.Telefono,
+           p.Nombre,
+           N'Termina el mantenimiento gratis',
+           m.FechaFinGratis,
+           DATEDIFF(DAY, @Hoy, m.FechaFinGratis),
+           m.CuotaMensual
+    FROM dbo.Mantenimiento m
+    JOIN dbo.Proyecto p ON p.Id = m.ProyectoId
+    JOIN dbo.Cliente cl ON cl.Id = p.ClienteId
+    WHERE m.Activo = 1
+      AND m.FechaFinGratis BETWEEN @Hoy AND @Limite
+
+    ORDER BY Fecha;
+END;
+GO
+
+-- Pasa a VENCIDA las cotizaciones enviadas fuera de fecha (llamar al iniciar la app o a diario)
+CREATE OR ALTER PROCEDURE dbo.sp_MarcarCotizacionesVencidas
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE dbo.Cotizacion
+    SET Estado = 'VENCIDA'
+    WHERE Estado = 'ENVIADA'
+      AND FechaValidez < CAST(GETDATE() AS DATE);
+
+    SELECT @@ROWCOUNT AS CotizacionesVencidas;
+END;
+GO
+
+/* =========================
+   5. DATOS INICIALES (cat�logo del flyer)
+   ========================= */
+INSERT INTO dbo.Servicio (Nombre, Descripcion, Tipo, PrecioBase) VALUES
+(N'Landing page',                    N'P�gina �nica para promocionar un producto o servicio', 'SERVICIO', 350),
+(N'Web informativa',                 N'Sitio web con varias secciones para empresas',        'SERVICIO', 650),
+(N'Cat�logo web',                    N'Sitio con cat�logo de productos',                     'SERVICIO', 850),
+(N'Tienda online',                   N'E-commerce con carrito y pedidos',                    'SERVICIO', 1300),
+(N'Software a medida',               N'Sistema web seg�n requerimientos del cliente',        'SERVICIO', 2500),
+(N'Dominio personalizado',           N'Configuraci�n de dominio propio',                     'EXTRA',    100),
+(N'Correos corporativos',            N'Configuraci�n de correos con el dominio',             'EXTRA',    0);  -- ajusta el precio
+GO
+
+/* =========================
+   6. PRUEBA R�PIDA (opcional: descomenta y ejecuta)
+   ========================= */
+/*
+INSERT INTO dbo.Cliente (Nombre, Empresa, Telefono, Origen) VALUES (N'Cliente Prueba', N'Empresa Prueba SAC', '999888777', 'REFERIDO');
+
+INSERT INTO dbo.Cotizacion (ClienteId, Estado, Descuento) VALUES (1, 'ENVIADA', 50);
+INSERT INTO dbo.CotizacionDetalle (CotizacionId, ServicioId, Descripcion, PrecioUnitario) VALUES
+(1, 2, N'Web informativa', 650),
+(1, 6, N'Dominio personalizado', 100);
+
+DECLARE @P INT;
+EXEC dbo.sp_AceptarCotizacion @CotizacionId = 1, @NombreProyecto = N'Web Empresa Prueba', @ProyectoId = @P OUTPUT;
+EXEC dbo.sp_RegistrarPago @ProyectoId = @P, @Monto = 350, @Metodo = 'YAPE', @Concepto = 'ADELANTO';
+
+INSERT INTO dbo.Vencimiento (ProyectoId, Tipo, Descripcion, FechaVencimiento, Monto)
+VALUES (@P, 'DOMINIO', 'empresaprueba.com', DATEADD(DAY, 20, GETDATE()), 60);
+
+EXEC dbo.sp_EntregarProyecto @ProyectoId = @P, @UrlProduccion = 'https://empresaprueba.com';
+
+SELECT * FROM dbo.vw_CotizacionesResumen;
+SELECT * FROM dbo.vw_SaldosPendientes;
+EXEC dbo.sp_ProximosVencimientos @Dias = 30;
+*/
