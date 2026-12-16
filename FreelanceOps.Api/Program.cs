@@ -1,4 +1,5 @@
 using FreelanceOps.Api.Data;
+using FreelanceOps.Api.Middleware;
 using FreelanceOps.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,12 +10,18 @@ builder.Services.AddDbContext<FreelanceOpsContext>(o => o.UseSqlServer(cs));
 builder.Services.AddSingleton<DbConnectionFactory>();
 builder.Services.AddScoped<ClienteService>();
 builder.Services.AddScoped<CotizacionService>();
+builder.Services.AddScoped<ProyectoService>();
+
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
