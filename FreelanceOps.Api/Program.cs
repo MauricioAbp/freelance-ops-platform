@@ -15,6 +15,7 @@ builder.Services.AddScoped<ClienteService>();
 builder.Services.AddScoped<CotizacionService>();
 builder.Services.AddScoped<CotizacionPdfService>();
 builder.Services.AddScoped<ProyectoService>();
+builder.Services.AddScoped<VencimientoService>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
