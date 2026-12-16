@@ -19,7 +19,7 @@ public class CotizacionPdfService
             {
                 page.Size(PageSizes.A4);
                 page.Margin(40);
-                page.DefaultTextStyle(style => style.FontFamily("Arial").FontSize(10));
+                page.DefaultTextStyle(style => style.FontFamily("Lato").FontSize(10));
 
                 page.Header().Column(header =>
                 {
