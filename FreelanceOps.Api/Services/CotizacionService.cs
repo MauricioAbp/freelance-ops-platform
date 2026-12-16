@@ -65,6 +65,41 @@ public class CotizacionService(FreelanceOpsContext db, DbConnectionFactory facto
         return cotizacion.Id;
     }
 
+    // EF Core: recupera la cotización completa para construir el documento PDF.
+    public async Task<CotizacionPdfDto?> ObtenerParaPdfAsync(int id)
+    {
+        var cotizacion = await db.Cotizacions
+            .AsNoTracking()
+            .Include(c => c.Cliente)
+            .Include(c => c.CotizacionDetalles)
+            .SingleOrDefaultAsync(c => c.Id == id);
+
+        if (cotizacion is null)
+            return null;
+
+        var items = cotizacion.CotizacionDetalles
+            .OrderBy(d => d.Id)
+            .Select(d => new CotizacionPdfItemDto(
+                d.Descripcion,
+                d.Cantidad,
+                d.PrecioUnitario))
+            .ToList();
+
+        return new CotizacionPdfDto(
+            cotizacion.Id,
+            cotizacion.Codigo ?? $"COT-{cotizacion.Id:D5}",
+            cotizacion.Cliente.Nombre,
+            cotizacion.Cliente.Empresa,
+            cotizacion.Cliente.Email,
+            cotizacion.Cliente.Telefono,
+            cotizacion.Fecha,
+            cotizacion.FechaValidez,
+            cotizacion.Estado,
+            cotizacion.Observaciones,
+            cotizacion.Descuento,
+            items);
+    }
+
     // Dapper + SP con parámetro de salida
     public async Task<int> AceptarAsync(int id, AceptarCotizacionDto dto)
     {

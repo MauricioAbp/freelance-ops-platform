@@ -2,6 +2,9 @@ using FreelanceOps.Api.Data;
 using FreelanceOps.Api.Middleware;
 using FreelanceOps.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using QuestPDF.Infrastructure;
+
+QuestPDF.Settings.License = LicenseType.Community;
 
 var builder = WebApplication.CreateBuilder(args);
 var cs = builder.Configuration.GetConnectionString("FreelanceOps");
@@ -10,6 +13,7 @@ builder.Services.AddDbContext<FreelanceOpsContext>(o => o.UseSqlServer(cs));
 builder.Services.AddSingleton<DbConnectionFactory>();
 builder.Services.AddScoped<ClienteService>();
 builder.Services.AddScoped<CotizacionService>();
+builder.Services.AddScoped<CotizacionPdfService>();
 builder.Services.AddScoped<ProyectoService>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

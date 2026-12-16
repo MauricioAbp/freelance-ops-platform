@@ -6,7 +6,9 @@ namespace FreelanceOps.Api.Controllers;
 
 [ApiController]
 [Route("api/cotizaciones")]
-public class CotizacionesController(CotizacionService service) : ControllerBase
+public class CotizacionesController(
+    CotizacionService service,
+    CotizacionPdfService pdfService) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<CotizacionResumenDto>>> Listar([FromQuery] string? estado) =>
@@ -24,5 +26,22 @@ public class CotizacionesController(CotizacionService service) : ControllerBase
     {
         var proyectoId = await service.AceptarAsync(id, dto);
         return Ok(new { proyectoId });
+    }
+
+    [HttpGet("{id:int}/pdf")]
+    [Produces("application/pdf")]
+    public async Task<IActionResult> DescargarPdf(int id)
+    {
+        var cotizacion = await service.ObtenerParaPdfAsync(id);
+
+        if (cotizacion is null)
+            return NotFound();
+
+        var pdf = pdfService.Generar(cotizacion);
+
+        return File(
+            pdf,
+            "application/pdf",
+            $"cotizacion-{cotizacion.Codigo}.pdf");
     }
 }
