@@ -1,0 +1,135 @@
+<div class="cabecera">
+  <h1>Clientes</h1>
+  <button class="btn btn-primario" type="button" (click)="nuevo()">Nuevo cliente</button>
+</div>
+
+@if (formAbierto()) {
+  <form class="tarjeta" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <h2>{{ editandoId() === null ? 'Nuevo cliente' : 'Editar cliente' }}</h2>
+
+    @if (errorForm()) {
+      <div class="alerta alerta-error">{{ errorForm() }}</div>
+    }
+
+    <div class="rejilla">
+      <div class="campo" [class.invalido]="invalido('nombre')">
+        <label for="nombre">Nombre *</label>
+        <input id="nombre" formControlName="nombre" maxlength="120" />
+        @if (invalido('nombre')) {
+          <div class="error-campo">El nombre es obligatorio.</div>
+        }
+      </div>
+
+      <div class="campo">
+        <label for="empresa">Empresa</label>
+        <input id="empresa" formControlName="empresa" maxlength="150" />
+      </div>
+
+      <div class="campo" [class.invalido]="invalido('telefono')">
+        <label for="telefono">Celular (WhatsApp)</label>
+        <input id="telefono" formControlName="telefono" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" />
+        @if (invalido('telefono')) {
+          <div class="error-campo">9 dígitos y que empiece con 9.</div>
+        }
+      </div>
+
+      <div class="campo" [class.invalido]="invalido('email')">
+        <label for="email">Correo</label>
+        <input id="email" type="email" formControlName="email" />
+        @if (invalido('email')) {
+          <div class="error-campo">Correo no válido.</div>
+        }
+      </div>
+
+      <div class="campo">
+        <label for="rubro">Rubro</label>
+        <input id="rubro" formControlName="rubro" maxlength="80" />
+      </div>
+
+      <div class="campo">
+        <label for="origen">Origen</label>
+        <select id="origen" formControlName="origen">
+          <option value="">—</option>
+          @for (o of origenes; track o) {
+            <option [value]="o">{{ o }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="campo ancho">
+        <label for="notas">Notas</label>
+        <textarea id="notas" formControlName="notas" rows="3" maxlength="500"></textarea>
+      </div>
+    </div>
+
+    <div class="acciones">
+      <button class="btn" type="button" (click)="cancelar()">Cancelar</button>
+      <button class="btn btn-primario" type="submit" [disabled]="guardando()">
+        {{ guardando() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </form>
+}
+
+<div class="tarjeta">
+  <input
+    type="search"
+    placeholder="Buscar por nombre o empresa…"
+    [value]="buscar()"
+    (input)="alEscribir($any($event.target).value)"
+    aria-label="Buscar clientes"
+  />
+
+  @if (error()) {
+    <div class="alerta alerta-error" style="margin-top: 1rem">{{ error() }}</div>
+  }
+
+  @if (cargando()) {
+    <p class="vacio">Cargando…</p>
+  } @else if (clientes().length === 0 && !error()) {
+    <p class="vacio">No hay clientes{{ buscar() ? ' que coincidan con la búsqueda' : ' todavía' }}.</p>
+  } @else if (clientes().length > 0) {
+    <div class="tabla-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Empresa</th>
+            <th>Contacto</th>
+            <th>Origen</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of clientes(); track c.id) {
+            <tr>
+              <td>{{ c.nombre }}</td>
+              <td>{{ c.empresa ?? '—' }}</td>
+              <td>
+                @if (c.telefono) {
+                  <a [href]="'https://wa.me/51' + c.telefono" target="_blank" rel="noopener">{{ c.telefono }}</a>
+                } @else {
+                  —
+                }
+                @if (c.email) {
+                  <div class="etiqueta">{{ c.email }}</div>
+                }
+              </td>
+              <td>
+                @if (c.origen) {
+                  <span class="etiqueta">{{ c.origen }}</span>
+                } @else {
+                  —
+                }
+              </td>
+              <td class="acciones-fila">
+                <button class="btn btn-chico" type="button" (click)="editar(c)">Editar</button>
+                <button class="btn btn-chico btn-peligro" type="button" (click)="desactivar(c)">Desactivar</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
