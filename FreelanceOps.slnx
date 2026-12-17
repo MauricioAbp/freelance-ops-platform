@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="FreelanceOps.Api/FreelanceOps.Api.csproj" />
+  <Project Path="FreelanceOps.Tests/FreelanceOps.Tests.csproj" />
 </Solution>
