@@ -15,4 +15,25 @@ public class VencimientosController(VencimientoService service) : ControllerBase
         var vencimientos = await service.ListarProximosAsync(dias);
         return Ok(vencimientos);
     }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<VencimientoDto>> Obtener(int id)
+    {
+        var v = await service.ObtenerAsync(id);
+        return v is null ? NotFound() : Ok(v);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<VencimientoDto>> Crear(CrearVencimientoDto dto)
+    {
+        var v = await service.CrearAsync(dto);
+        return CreatedAtAction(nameof(Obtener), new { id = v.Id }, v);   // 201 + cabecera Location
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<VencimientoDto>> Actualizar(int id, ActualizarVencimientoDto dto)
+    {
+        var v = await service.ActualizarAsync(id, dto);
+        return v is null ? NotFound() : Ok(v);
+    }
 }
