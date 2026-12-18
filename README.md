@@ -1,133 +1,171 @@
 # FreelanceOps
 
-API REST para gestionar un negocio freelance de desarrollo web: clientes, cotizaciones (con PDF), proyectos, pagos, vencimientos de dominios y hosting, y reportes de ingresos.
+Plataforma web para administrar las operaciones de un negocio freelance de desarrollo web y software: clientes, cotizaciones, proyectos, pagos, vencimientos y reportes.
 
-Nació de una necesidad real: llevar mis propios clientes y cobros sin hojas de cálculo. Está hecha con **ASP.NET Core 10 + SQL Server**, combinando **EF Core** y **Dapper** según lo que pide cada caso, con lógica transaccional en procedimientos almacenados y pruebas contra una base de datos real.
+El proyecto nace de una necesidad práctica: centralizar el seguimiento de clientes, propuestas, trabajos y cobros sin depender de hojas de cálculo. Actualmente cuenta con una API REST desarrollada con **ASP.NET Core 10**, una base de datos **SQL Server** y una interfaz web construida con **Angular**.
 
-## Qué resuelve
+> **Estado del proyecto:** backend y frontend implementados en una primera versión funcional. La interfaz actual se mantiene deliberadamente sencilla; su rediseño visual y modernización quedan para una etapa posterior.
 
-| Pregunta del negocio | Dónde se responde |
+---
+
+## Funcionalidades
+
+| Módulo | Funcionalidades |
 |---|---|
-| ¿Qué le cotizé a cada cliente y cuánto vale? | `POST /api/cotizaciones`, `GET /api/cotizaciones/{id}/pdf` |
-| ¿Aceptó? Convertir la cotización en proyecto | `POST /api/cotizaciones/{id}/aceptar` |
-| ¿Quién me debe y cuánto? | `GET /api/proyectos/saldos-pendientes` |
-| Registrar un pago sin pasarme del saldo | `POST /api/proyectos/{id}/pagos` |
-| ¿Qué dominios y hostings vencen pronto? | `GET /api/vencimientos/proximos?dias=30` |
-| ¿Cuánto cobré por mes y qué servicio vendo más? | `GET /api/reportes/...` |
+| Inicio / Dashboard | Resumen de saldos pendientes, próximos vencimientos e ingresos del año. |
+| Clientes | Registro, búsqueda, edición y desactivación de clientes. |
+| Cotizaciones | Creación con servicios del catálogo o ítems personalizados, cálculo de importes, aceptación y generación de PDF. |
+| Proyectos | Consulta, detalle, actualización de estado y entrega de proyectos. |
+| Pagos | Registro y consulta de pagos asociados a proyectos, con control del saldo pendiente. |
+| Vencimientos | Registro, actualización, consulta de pendientes y próximos vencimientos; permite marcar renovaciones. |
+| Servicios | Consulta del catálogo de servicios disponible para elaborar cotizaciones. |
+| Reportes | Ingresos por mes, ventas por servicio y tasa de conversión de cotizaciones. |
 
-## Stack
+## Tecnologías
 
-- **ASP.NET Core 10** (controladores, Swagger/OpenAPI)
-- **SQL Server Express** (tablas, vistas, procedimientos almacenados)
-- **Entity Framework Core 10** para escrituras y lecturas con entidades
-- **Dapper** para vistas, reportes y procedimientos almacenados
-- **QuestPDF** para generar las cotizaciones en PDF
-- **xUnit** para pruebas unitarias y de integración
+### Backend
+- **ASP.NET Core 10** — API REST, controladores y Swagger/OpenAPI.
+- **SQL Server Express** — base de datos relacional, vistas y procedimientos almacenados.
+- **Entity Framework Core 10** — operaciones con entidades y persistencia.
+- **Dapper** — consultas SQL, vistas, reportes y procedimientos almacenados.
+- **QuestPDF** — generación de cotizaciones en PDF.
+- **xUnit** — pruebas unitarias y de integración.
 
-## EF Core y Dapper: cuándo uso cada uno
+### Frontend
+- **Angular 22**
+- **TypeScript**
+- **RxJS**
+- **Angular Router**
+- **Vitest** — entorno de pruebas del frontend.
+
+---
+
+## Arquitectura y estructura
+
+El repositorio está organizado en tres proyectos principales y el script de base de datos:
+
+```text
+FreelanceOps/
+├── FreelanceOps.Api/
+│   ├── Controllers/       Endpoints HTTP de la API
+│   ├── DTOs/              Contratos de entrada y salida
+│   ├── Data/
+│   │   └── Entities/      Entidades y DbContext
+│   ├── Services/          Lógica de aplicación
+│   ├── Middleware/        Manejo global de errores
+│   └── Program.cs         Configuración e inicio de la API
+│
+├── FreelanceOps.Tests/
+│   ├── Integracion/       Pruebas que utilizan SQL Server
+│   └── *.cs               Pruebas unitarias
+│
+├── FreelanceOps.Web/
+│   └── src/app/
+│       ├── core/          Servicios HTTP, modelos y utilidades
+│       └── pages/         Pantallas de la aplicación
+│
+├── database/
+│   └── freelance_ops.sql  Script de creación de la base de datos
+│
+└── FreelanceOps.slnx
+```
+
+### Criterio de uso de EF Core y Dapper
 
 | Módulo | EF Core | Dapper |
 |---|---|---|
-| Clientes | CRUD completo (borrado lógico) | — |
-| Cotizaciones | Crear (cabecera + detalle), datos para el PDF | Listar desde `vw_CotizacionesResumen`; aceptar con `sp_AceptarCotizacion` |
-| Proyectos | Cambiar estado | Listar con `OUTER APPLY`, saldos pendientes (vista), entregar y registrar pago (SP) |
-| Vencimientos | Registrar y actualizar | Próximos vencimientos con `sp_ProximosVencimientos` |
-| Reportes | — | Consultas sobre las vistas |
+| Clientes | CRUD y desactivación lógica | — |
+| Cotizaciones | Creación y consulta de datos para PDF | Listado y aceptación mediante procedimiento almacenado |
+| Proyectos | Actualización de estado | Consultas, saldos, entrega y registro de pagos |
+| Vencimientos | Registro y actualización | Consulta de próximos vencimientos |
+| Reportes | — | Consultas sobre vistas SQL |
 
-Criterio: **EF Core** cuando se trabaja con una entidad (insertar, modificar, validar contra otras tablas); **Dapper** cuando la consulta ya está escrita en SQL (vistas, agregaciones, procedimientos) y solo hay que mapear filas a DTOs.
+Criterio general: **EF Core** se utiliza para operaciones sobre entidades y **Dapper** cuando la consulta está definida directamente en SQL, como vistas, agregaciones y procedimientos almacenados.
+
+---
 
 ## Modelo de datos
+
+Entidades principales:
+
+- **Cliente:** información de las personas o empresas atendidas.
+- **Servicio:** catálogo de servicios que se pueden incluir en una cotización.
+- **Cotizacion:** cabecera de una propuesta comercial.
+- **CotizacionDetalle:** conceptos, cantidades y precios de la cotización.
+- **Proyecto:** trabajo generado a partir de una cotización aceptada.
+- **Pago:** abonos y pagos registrados para un proyecto.
+- **Vencimiento:** fechas de renovación de dominios, hosting u otros conceptos.
+- **Mantenimiento:** información del periodo de mantenimiento gratuito asociado a la entrega de un proyecto.
+
+Relaciones principales:
 
 ```mermaid
 erDiagram
     Cliente ||--o{ Cotizacion : solicita
     Cotizacion ||--|{ CotizacionDetalle : contiene
-    Servicio |o--o{ CotizacionDetalle : "catálogo (opcional)"
-    Cotizacion ||--o| Proyecto : "se acepta como"
+    Servicio |o--o{ CotizacionDetalle : referencia
+    Cotizacion ||--o| Proyecto : genera
     Cliente ||--o{ Proyecto : tiene
     Proyecto ||--o{ Pago : recibe
-    Proyecto ||--o| Mantenimiento : "inicia al entregar"
-    Proyecto ||--o{ Vencimiento : programa
-
-    Cliente {
-        int Id PK
-        nvarchar Nombre
-        varchar Telefono
-        bit Activo
-    }
-    Cotizacion {
-        int Id PK
-        varchar Codigo "COT-00001 (calculada)"
-        varchar Estado
-        decimal Descuento
-        date FechaValidez
-    }
-    CotizacionDetalle {
-        int Id PK
-        int Cantidad
-        decimal PrecioUnitario
-        decimal Subtotal "calculada"
-    }
-    Proyecto {
-        int Id PK
-        int CotizacionId UK
-        decimal MontoTotal
-        varchar Estado
-    }
-    Pago {
-        int Id PK
-        decimal Monto
-        varchar Metodo
-        varchar Concepto
-    }
-    Vencimiento {
-        int Id PK
-        varchar Tipo "DOMINIO, HOSTING, OTRO"
-        date FechaVencimiento
-        bit Renovado
-    }
-    Mantenimiento {
-        int Id PK
-        date FechaFinGratis
-        decimal CuotaMensual
-    }
+    Proyecto ||--o| Mantenimiento : inicia
+    Proyecto ||--o{ Vencimiento : registra
 ```
 
-**Flujo de una cotización:** `BORRADOR` → `ENVIADA` → `ACEPTADA` (crea el proyecto) o `RECHAZADA` / `VENCIDA`.
-**Estados de un proyecto:** `ESPERANDO_CONTENIDO` → `EN_DESARROLLO` → `EN_REVISION` → `ENTREGADO` (o `CANCELADO`).
+### Vistas SQL
 
-### Vistas
-
-| Vista | Qué responde |
+| Vista | Descripción |
 |---|---|
-| `vw_CotizacionesResumen` | Cotizaciones con subtotal, descuento y total |
-| `vw_SaldosPendientes` | Proyectos con deuda, con enlace de WhatsApp al cliente |
-| `vw_IngresosPorMes` | Dinero cobrado por año y mes |
-| `vw_VentasPorServicio` | Qué servicios se venden más (cotizaciones aceptadas) |
-| `vw_TasaConversion` | Cotizaciones enviadas vs aceptadas por mes |
+| `vw_CotizacionesResumen` | Cotizaciones con subtotal, descuento y total. |
+| `vw_SaldosPendientes` | Proyectos con deuda y datos de contacto del cliente. |
+| `vw_IngresosPorMes` | Dinero cobrado agrupado por año y mes. |
+| `vw_VentasPorServicio` | Servicios más vendidos a partir de cotizaciones aceptadas. |
+| `vw_TasaConversion` | Cotizaciones enviadas y aceptadas por mes. |
 
 ### Procedimientos almacenados
 
-| Procedimiento | Qué hace |
+| Procedimiento | Descripción |
 |---|---|
-| `sp_AceptarCotizacion` | Valida la cotización, la marca `ACEPTADA` y crea el proyecto en una sola transacción |
-| `sp_RegistrarPago` | Registra un pago y rechaza los que superan el saldo |
-| `sp_EntregarProyecto` | Marca el proyecto como entregado e inicia el mantenimiento gratuito |
-| `sp_ProximosVencimientos` | Une dominios/hosting por renovar con mantenimientos gratuitos por terminar |
-| `sp_MarcarCotizacionesVencidas` | Pasa a `VENCIDA` las cotizaciones enviadas fuera de fecha (definido en la base; aún no expuesto en la API) |
+| `sp_AceptarCotizacion` | Valida y acepta una cotización y crea el proyecto dentro de una transacción. |
+| `sp_RegistrarPago` | Registra un pago y valida que no supere el saldo pendiente. |
+| `sp_EntregarProyecto` | Registra la entrega e inicia el mantenimiento gratuito. |
+| `sp_ProximosVencimientos` | Consulta dominios, hosting y mantenimientos próximos a vencer. |
+| `sp_MarcarCotizacionesVencidas` | Actualiza cotizaciones enviadas cuya fecha de validez ya terminó. El procedimiento existe en la base de datos, pero todavía no está expuesto como endpoint ni programado como tarea automática. |
 
-### Concurrencia
+### Concurrencia y transacciones
 
-`sp_AceptarCotizacion` y `sp_RegistrarPago` leen la fila con `WITH (UPDLOCK, HOLDLOCK)` dentro de una transacción. Si dos peticiones intentan aceptar la misma cotización, o pagar a la vez el saldo completo de un proyecto, la segunda espera, ve el estado ya actualizado y falla con un error de negocio. Hay pruebas de integración que lo verifican.
+Los procedimientos `sp_AceptarCotizacion` y `sp_RegistrarPago` utilizan transacciones y bloqueos `UPDLOCK, HOLDLOCK` para evitar que dos operaciones simultáneas acepten la misma cotización o registren pagos que excedan el saldo disponible.
 
-## Puesta en marcha
+---
+
+## Frontend actual
+
+La aplicación Angular incluye las siguientes pantallas:
+
+| Ruta | Pantalla |
+|---|---|
+| `/inicio` | Dashboard con indicadores generales. |
+| `/clientes` | Gestión de clientes. |
+| `/cotizaciones` | Listado, creación, aceptación y descarga de cotizaciones PDF. |
+| `/proyectos` | Listado de proyectos. |
+| `/proyectos/:id` | Detalle del proyecto, pagos, estado y entrega. |
+| `/vencimientos` | Vencimientos pendientes, próximos y registro de renovaciones. |
+| `/reportes` | Indicadores financieros y comerciales. |
+
+La interfaz actual cumple el objetivo de ofrecer acceso visual a los módulos principales. **No se considera el diseño visual definitivo**: una renovación de la experiencia de usuario y de la estética queda prevista para una fase futura, sin ser un bloqueo para continuar desarrollando el sistema.
+
+---
+
+## Puesta en marcha local
 
 ### Requisitos
 
 - [.NET SDK 10](https://dotnet.microsoft.com/download)
-- SQL Server o SQL Server Express (por defecto `localhost\SQLEXPRESS`, autenticación de Windows)
+- [SQL Server Express](https://www.microsoft.com/sql-server/sql-server-downloads) o una instancia compatible de SQL Server.
+- [SQL Server Management Studio](https://learn.microsoft.com/sql/ssms/download-sql-server-management-studio-ssms) o Azure Data Studio para ejecutar el script.
+- [Node.js](https://nodejs.org/) y npm.
+- Angular CLI (opcional, los comandos del proyecto usan el CLI instalado localmente).
 
-### 1. Clonar
+### 1. Clonar el repositorio
 
 ```bash
 git clone https://github.com/MauricioAbp/freelance-ops-platform.git
@@ -136,82 +174,121 @@ cd freelance-ops-platform
 
 ### 2. Crear la base de datos
 
-Ejecuta `database/freelance_ops.sql` en SSMS o Azure Data Studio, o desde la terminal:
+Ejecuta `database/freelance_ops.sql` en SQL Server Management Studio o Azure Data Studio.
+
+También puedes utilizar `sqlcmd`:
 
 ```bash
-sqlcmd -S "localhost\SQLEXPRESS" -E -f 65001 -i database/freelance_ops.sql
+sqlcmd -S "localhost\\SQLEXPRESS" -E -f 65001 -i database/freelance_ops.sql
 ```
 
-El script crea la base `FreelanceOps` con tablas, restricciones, índices, vistas, procedimientos y el catálogo inicial de servicios.
+El script crea la base de datos `FreelanceOps`, sus tablas, restricciones, índices, vistas, procedimientos almacenados y el catálogo inicial de servicios.
 
 ### 3. Configurar la conexión
 
-La cadena está en `FreelanceOps.Api/appsettings.json`:
+La cadena de conexión se encuentra en `FreelanceOps.Api/appsettings.json`. El valor predeterminado utiliza SQL Server Express local con autenticación de Windows.
 
-```json
-"ConnectionStrings": {
-  "FreelanceOps": "Server=localhost\\SQLEXPRESS;Database=FreelanceOps;Trusted_Connection=True;TrustServerCertificate=True;"
-}
+Si utilizas otra instancia, puedes modificar la configuración local o definir la variable de entorno:
+
+```text
+ConnectionStrings__FreelanceOps
 ```
 
-Si usas otra instancia, cámbiala ahí o define la variable de entorno `ConnectionStrings__FreelanceOps`.
+No publiques contraseñas ni credenciales reales en el repositorio.
 
-### 4. Ejecutar
+### 4. Ejecutar el backend
+
+Desde la raíz del repositorio:
 
 ```bash
 dotnet run --project FreelanceOps.Api
 ```
 
-Swagger queda en <http://localhost:5004/swagger>.
+La API queda disponible en:
 
-## Endpoints
+- API: `http://localhost:5004`
+- Swagger: `http://localhost:5004/swagger` (en entorno de desarrollo).
+
+### 5. Ejecutar el frontend
+
+En otra terminal:
+
+```bash
+cd FreelanceOps.Web
+npm install
+npm start
+```
+
+Angular queda disponible en `http://localhost:4200`. El proyecto utiliza `proxy.conf.json` para redirigir las solicitudes `/api` al backend en `http://localhost:5004`.
+
+Es necesario mantener el backend y la base de datos en ejecución mientras se utiliza el frontend.
+
+---
+
+## Endpoints principales
 
 ### Clientes
+
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/clientes?buscar=` | Lista clientes activos; `buscar` filtra por nombre o empresa |
-| GET | `/api/clientes/{id}` | Obtiene un cliente |
-| POST | `/api/clientes` | Crea un cliente |
-| PUT | `/api/clientes/{id}` | Actualiza un cliente |
-| DELETE | `/api/clientes/{id}` | Desactiva un cliente (borrado lógico) |
+| GET | `/api/clientes?buscar=` | Lista clientes activos y permite buscar por nombre o empresa. |
+| GET | `/api/clientes/{id}` | Obtiene un cliente. |
+| POST | `/api/clientes` | Registra un cliente. |
+| PUT | `/api/clientes/{id}` | Actualiza un cliente. |
+| DELETE | `/api/clientes/{id}` | Desactiva un cliente (borrado lógico). |
+
+### Servicios
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/servicios` | Lista los servicios disponibles en el catálogo. |
 
 ### Cotizaciones
+
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/cotizaciones?estado=` | Lista cotizaciones con totales |
-| POST | `/api/cotizaciones` | Crea una cotización con sus ítems |
-| POST | `/api/cotizaciones/{id}/aceptar` | La acepta y crea el proyecto |
-| GET | `/api/cotizaciones/{id}/pdf` | Descarga la cotización en PDF |
+| GET | `/api/cotizaciones?estado=` | Lista cotizaciones y permite filtrar por estado. |
+| POST | `/api/cotizaciones` | Crea una cotización con sus ítems. |
+| POST | `/api/cotizaciones/{id}/aceptar` | Acepta la cotización y crea el proyecto. |
+| GET | `/api/cotizaciones/{id}/pdf` | Genera y descarga la cotización en PDF. |
 
 ### Proyectos y pagos
+
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/proyectos?estado=` | Lista proyectos con monto, pagado y saldo |
-| GET | `/api/proyectos/{id}` | Obtiene un proyecto |
-| GET | `/api/proyectos/saldos-pendientes` | Quién debe y cuánto |
-| PATCH | `/api/proyectos/{id}/estado` | Cambia el estado del proyecto |
-| POST | `/api/proyectos/{id}/entregar` | Entrega el proyecto e inicia el mantenimiento gratuito |
-| GET | `/api/proyectos/{id}/pagos` | Lista los pagos del proyecto |
-| POST | `/api/proyectos/{id}/pagos` | Registra un pago |
+| GET | `/api/proyectos?estado=` | Lista proyectos y permite filtrar por estado. |
+| GET | `/api/proyectos/{id}` | Obtiene el detalle de un proyecto. |
+| GET | `/api/proyectos/saldos-pendientes` | Consulta proyectos con saldos por cobrar. |
+| PATCH | `/api/proyectos/{id}/estado` | Actualiza el estado del proyecto. |
+| POST | `/api/proyectos/{id}/entregar` | Registra la entrega e inicia el mantenimiento gratuito. |
+| GET | `/api/proyectos/{id}/pagos` | Lista los pagos del proyecto. |
+| POST | `/api/proyectos/{id}/pagos` | Registra un pago. |
 
 ### Vencimientos
+
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/vencimientos/proximos?dias=30` | Renovaciones y fin de mantenimiento en los próximos N días |
-| GET | `/api/vencimientos/{id}` | Obtiene un vencimiento |
-| POST | `/api/vencimientos` | Registra un vencimiento |
-| PUT | `/api/vencimientos/{id}` | Actualiza un vencimiento (incluye marcarlo como renovado) |
+| GET | `/api/vencimientos` | Lista vencimientos pendientes. |
+| GET | `/api/vencimientos/proximos?dias=30` | Consulta vencimientos y mantenimientos dentro de los próximos N días. |
+| GET | `/api/vencimientos/{id}` | Obtiene un vencimiento. |
+| POST | `/api/vencimientos` | Registra un vencimiento. |
+| PUT | `/api/vencimientos/{id}` | Actualiza un vencimiento, incluido su estado de renovación. |
 
 ### Reportes
+
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/reportes/ingresos-por-mes?anio=` | Dinero cobrado por mes |
-| GET | `/api/reportes/ventas-por-servicio` | Servicios más vendidos |
-| GET | `/api/reportes/tasa-conversion?anio=` | Cotizaciones enviadas vs aceptadas |
+| GET | `/api/reportes/ingresos-por-mes?anio=` | Consulta ingresos cobrados por mes. |
+| GET | `/api/reportes/ventas-por-servicio` | Consulta ventas agrupadas por servicio. |
+| GET | `/api/reportes/tasa-conversion?anio=` | Consulta cotizaciones enviadas frente a aceptadas. |
 
-## Ejemplos
+---
 
-**Crear una cotización** (`POST /api/cotizaciones`). Un ítem puede venir del catálogo (`servicioId`) o ser personalizado (con descripción y precio):
+## Ejemplos de uso de la API
+
+### Crear una cotización
+
+Solicitud `POST /api/cotizaciones`:
 
 ```json
 {
@@ -220,34 +297,45 @@ Swagger queda en <http://localhost:5004/swagger>.
   "observaciones": "Incluye dominio por un año",
   "items": [
     { "servicioId": 2, "cantidad": 1 },
-    { "descripcion": "Integración con WhatsApp", "cantidad": 1, "precioUnitario": 120 }
+    {
+      "descripcion": "Integración con WhatsApp",
+      "cantidad": 1,
+      "precioUnitario": 120
+    }
   ]
 }
 ```
 
-**Aceptarla** (`POST /api/cotizaciones/1/aceptar`):
+Un ítem puede referenciar un servicio del catálogo mediante `servicioId` o ser personalizado mediante descripción y precio.
+
+### Aceptar una cotización
+
+Solicitud `POST /api/cotizaciones/1/aceptar`:
 
 ```json
-{ "nombreProyecto": "Web Empresa Demo", "fechaEntregaEstimada": "2027-01-31" }
+{
+  "nombreProyecto": "Web Empresa Demo",
+  "fechaEntregaEstimada": "2027-01-31"
+}
 ```
 
-Respuesta: `{ "proyectoId": 1 }`
+### Registrar un pago
 
-**Registrar un pago** (`POST /api/proyectos/1/pagos`):
+Solicitud `POST /api/proyectos/1/pagos`:
 
 ```json
-{ "monto": 350, "metodo": "YAPE", "concepto": "ADELANTO" }
+{
+  "monto": 350,
+  "metodo": "YAPE",
+  "concepto": "ADELANTO"
+}
 ```
 
-Respuesta (`201`):
+Métodos de pago contemplados: `YAPE`, `PLIN`, `TRANSFERENCIA`, `EFECTIVO` y `OTRO`. Conceptos: `ADELANTO`, `PARCIAL` y `FINAL`.
 
-```json
-{ "pagoId": 1, "montoTotal": 700.00, "pagado": 350.00, "saldo": 350.00 }
-```
+### Registrar un vencimiento
 
-Métodos válidos: `YAPE`, `PLIN`, `TRANSFERENCIA`, `EFECTIVO`, `OTRO`. Conceptos: `ADELANTO`, `PARCIAL`, `FINAL`.
-
-**Registrar un vencimiento** (`POST /api/vencimientos`):
+Solicitud `POST /api/vencimientos`:
 
 ```json
 {
@@ -260,53 +348,93 @@ Métodos válidos: `YAPE`, `PLIN`, `TRANSFERENCIA`, `EFECTIVO`, `OTRO`. Concepto
 }
 ```
 
+---
+
 ## Manejo de errores
 
-Un manejador global (`GlobalExceptionHandler`) traduce los errores a respuestas coherentes:
+La API utiliza `GlobalExceptionHandler` para centralizar el tratamiento de excepciones y devolver respuestas consistentes.
 
 | Situación | Respuesta |
 |---|---|
-| Datos con formato inválido (DTO) | `400` con el detalle de cada campo |
-| Regla de negocio (`THROW 5xxxx` de un SP o validación del servicio) | `400` con `{ "mensaje": "..." }` |
-| Violación de clave foránea o `CHECK` en SQL Server (547) | `400` con un mensaje genérico, sin filtrar nombres internos |
-| Violación de unicidad en SQL Server (2627, 2601) | `409` |
-| Cualquier otro error | `500`, sin detalles internos; se registra en el log |
+| Datos de entrada inválidos | `400 Bad Request` con detalle de validación. |
+| Regla de negocio incumplida | `400 Bad Request` con mensaje controlado. |
+| Violación de clave foránea o restricción CHECK | `400 Bad Request` con mensaje genérico. |
+| Violación de unicidad | `409 Conflict`. |
+| Error inesperado | `500 Internal Server Error`, sin exponer detalles internos. |
+
+---
 
 ## Pruebas
 
+### Backend
+
+Ejecutar todas las pruebas:
+
 ```bash
-dotnet test                                          # todas (32)
-dotnet test --filter "Categoria!=Integracion"        # solo unitarias, no necesitan SQL Server
-dotnet test --filter "Categoria=Integracion"         # solo integración
+dotnet test
 ```
 
-- **Unitarias:** los servicios de vencimientos y proyectos y el manejador de errores, con EF Core InMemory.
-- **Integración:** `sp_AceptarCotizacion` y `sp_RegistrarPago` contra SQL Server real. Cada ejecución recrea una base separada, `FreelanceOps_Test`, desde `database/freelance_ops.sql`, así que la base de trabajo no se toca. Cubren cada error de negocio, el rollback y la concurrencia (dos peticiones simultáneas sobre la misma cotización o el mismo saldo).
-- Para usar otra instancia de SQL Server: variable de entorno `FREELANCEOPS_TEST_SERVER`.
+Ejecutar pruebas unitarias:
 
-## Estructura
-
-```
-FreelanceOps.Api/
-├── Controllers/    Endpoints HTTP
-├── Services/       Lógica de aplicación (EF Core y Dapper)
-├── DTOs/           Contratos de entrada y salida, con validaciones
-├── Data/           DbContext, entidades y fábrica de conexiones
-└── Middleware/     Manejo global de errores
-FreelanceOps.Tests/ Pruebas unitarias y de integración
-database/           Script SQL completo
+```bash
+dotnet test --filter "Categoria!=Integracion"
 ```
 
-## Estado y próximos pasos
+Ejecutar pruebas de integración:
 
-- [x] Clientes, cotizaciones, proyectos y pagos
-- [x] Cotizaciones en PDF
-- [x] Vencimientos y reportes
-- [x] Pruebas unitarias y de integración
-- [ ] Frontend en Angular
-- [ ] Exponer `sp_MarcarCotizacionesVencidas` (tarea diaria)
-- [ ] Integración continua con GitHub Actions
+```bash
+dotnet test --filter "Categoria=Integracion"
+```
+
+- **Unitarias:** cubren servicios de proyectos y vencimientos, listados y manejo global de errores mediante EF Core InMemory.
+- **Integración:** validan procedimientos almacenados como `sp_AceptarCotizacion` y `sp_RegistrarPago` contra SQL Server. Incluyen reglas de negocio, manejo de errores, rollback y concurrencia.
+- Las pruebas de integración recrean una base separada llamada `FreelanceOps_Test` a partir de `database/freelance_ops.sql`; no utilizan la base de datos de trabajo.
+- Para utilizar otra instancia de SQL Server, se puede definir `FREELANCEOPS_TEST_SERVER`.
+
+### Frontend
+
+Desde `FreelanceOps.Web`:
+
+```bash
+npm test
+```
+
+---
+
+## Estado del desarrollo
+
+### Implementado
+
+- [x] API REST con ASP.NET Core 10.
+- [x] Base de datos SQL Server con tablas, vistas y procedimientos almacenados.
+- [x] Gestión de clientes.
+- [x] Catálogo de servicios.
+- [x] Creación y aceptación de cotizaciones.
+- [x] Generación de cotizaciones PDF.
+- [x] Gestión de proyectos y pagos.
+- [x] Registro, actualización y consulta de vencimientos.
+- [x] Reportes financieros y comerciales.
+- [x] Dashboard de inicio.
+- [x] Frontend Angular con pantallas para los módulos principales.
+- [x] Pruebas unitarias y de integración del backend.
+- [x] Servicios HTTP y pruebas de componentes/servicios seleccionados en Angular.
+
+### Pendiente / siguientes etapas
+
+- [ ] Exponer `sp_MarcarCotizacionesVencidas` mediante un servicio y ejecutar el proceso automáticamente.
+- [ ] Incorporar integración continua con GitHub Actions.
+- [ ] Ampliar la cobertura de pruebas y realizar pruebas funcionales completas del flujo frontend-backend.
+- [ ] Incorporar gestión de prospectos, oportunidades y actividades de seguimiento.
+- [ ] Mejorar el historial de interacciones con clientes.
+- [ ] Diseñar e implementar autenticación y registro de usuarios.
+- [ ] Aislar los datos por usuario o espacio de trabajo (multi-tenancy).
+- [ ] Integrar Resend para correos de confirmación y notificaciones transaccionales.
+- [ ] Desplegar frontend, API y base de datos en la nube y configurar un dominio propio.
+- [ ] Modernizar el diseño visual y la experiencia de usuario del frontend.
+- [ ] Evaluar servicios recurrentes asociados directamente a clientes, con independencia de un proyecto activo.
+
+> Las funcionalidades de autenticación, multiusuario, envío de correos y despliegue en la nube son objetivos futuros; no forman parte de la versión actual.
 
 ## Autor
 
-Mauricio — estudiante de Ingeniería de Sistemas, orientado a ingeniería de datos.
+Proyecto personal desarrollado por Mauricio, estudiante de Ingeniería de Sistemas, como solución para organizar la gestión comercial y operativa de un negocio freelance.
