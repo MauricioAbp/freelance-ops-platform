@@ -117,3 +117,47 @@ td.acciones-fila { white-space: nowrap; text-align: right; }
 }
 
 a { color: var(--primario); }
+
+/* ---------- Etapa 2 ---------- */
+h2 { font-size: 1.1rem; margin: 0 0 1rem; }
+.sub { color: var(--suave); font-size: .85rem; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.barra-filtros { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+.barra-filtros select, .barra-filtros input { width: auto; }
+.acciones-izq { display: flex; gap: .5rem; flex-wrap: wrap; }
+.alerta-ok { background: #e7f6ec; color: #17653a; }
+@media (prefers-color-scheme: dark) { .alerta-ok { background: #173626; color: #7ddba0; } }
+
+/* Estados */
+.etiqueta.estado-aceptada, .etiqueta.estado-entregado { background: #e7f6ec; color: #17653a; }
+.etiqueta.estado-enviada, .etiqueta.estado-en_desarrollo, .etiqueta.estado-en_revision { background: #e6eefc; color: #1d4ed8; }
+.etiqueta.estado-rechazada, .etiqueta.estado-vencida, .etiqueta.estado-cancelado { background: var(--peligro-fondo); color: var(--peligro); }
+@media (prefers-color-scheme: dark) {
+  .etiqueta.estado-aceptada, .etiqueta.estado-entregado { background: #173626; color: #7ddba0; }
+  .etiqueta.estado-enviada, .etiqueta.estado-en_desarrollo, .etiqueta.estado-en_revision { background: #1c2c4a; color: #8fb4ff; }
+}
+
+/* Indicadores */
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
+@media (max-width: 800px) { .kpis { grid-template-columns: 1fr; } }
+.kpi { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 1.1rem 1.25rem; }
+.kpi .valor { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .titulo { color: var(--suave); font-size: .85rem; }
+.dos-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+@media (max-width: 900px) { .dos-col { grid-template-columns: 1fr; } }
+
+/* Filas de ítems de cotización */
+.fila-item { display: grid; grid-template-columns: 1.6fr 1.4fr 70px 110px 90px 36px; gap: .5rem; align-items: start; margin-bottom: .5rem; }
+@media (max-width: 900px) { .fila-item { grid-template-columns: 1fr 1fr; } }
+.totales { text-align: right; margin-top: 1rem; }
+.totales .total { font-size: 1.25rem; font-weight: 700; }
+
+/* Barras de reportes */
+.celda-barra { width: 40%; }
+.barra { height: 10px; border-radius: 999px; background: var(--primario); min-width: 2px; }
+.vencido { color: var(--peligro); font-weight: 600; }
+.pronto { color: #b45309; font-weight: 600; }
+.resumen-proyecto { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+@media (max-width: 800px) { .resumen-proyecto { grid-template-columns: 1fr 1fr; } }
+.resumen-proyecto .titulo { color: var(--suave); font-size: .8rem; }
+.resumen-proyecto .valor { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }

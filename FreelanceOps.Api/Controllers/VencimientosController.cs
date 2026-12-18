@@ -8,6 +8,10 @@ namespace FreelanceOps.Api.Controllers;
 [Route("api/vencimientos")]
 public class VencimientosController(VencimientoService service) : ControllerBase
 {
+        [HttpGet]
+    public async Task<ActionResult<List<VencimientoDto>>> ListarPendientes() =>
+        Ok(await service.ListarPendientesAsync());
+        
     [HttpGet("proximos")]
     public async Task<ActionResult<IEnumerable<VencimientoProximoDto>>> ListarProximos(
         [FromQuery] int dias = 30)

@@ -10,12 +10,13 @@ describe('App', () => {
     }).compileComponents();
   });
 
-  it('muestra la marca y el menú', async () => {
+  it('muestra la marca y todas las secciones del menú', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
+    const enlaces = [...el.querySelectorAll('nav a')].map(a => a.textContent?.trim());
 
     expect(el.querySelector('.marca')?.textContent).toContain('FreelanceOps');
-    expect(el.querySelector('nav a')?.textContent).toContain('Clientes');
+    expect(enlaces).toEqual(['Inicio', 'Clientes', 'Cotizaciones', 'Proyectos', 'Vencimientos', 'Reportes']);
   });
 });

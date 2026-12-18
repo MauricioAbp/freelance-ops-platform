@@ -1,0 +1,76 @@
+<div class="cabecera">
+  <h1>Inicio</h1>
+</div>
+
+@if (error()) {
+  <div class="alerta alerta-error">{{ error() }}</div>
+}
+
+@if (cargando()) {
+  <p class="vacio">Cargando…</p>
+} @else if (!error()) {
+  <div class="kpis">
+    <div class="kpi">
+      <div class="titulo">Por cobrar</div>
+      <div class="valor">{{ porCobrar() | currency: 'PEN' : 'S/ ' }}</div>
+      <div class="sub">{{ saldos().length }} proyecto{{ saldos().length === 1 ? '' : 's' }} con saldo</div>
+    </div>
+    <div class="kpi">
+      <div class="titulo">Cobrado este mes</div>
+      <div class="valor">{{ cobradoMes() | currency: 'PEN' : 'S/ ' }}</div>
+    </div>
+    <div class="kpi">
+      <div class="titulo">Vencimientos en 30 días</div>
+      <div class="valor">{{ vencimientos().length }}</div>
+    </div>
+  </div>
+
+  <div class="dos-col">
+    <div class="tarjeta">
+      <h2>Quién me debe</h2>
+      @if (saldos().length === 0) {
+        <p class="vacio">No hay saldos pendientes.</p>
+      } @else {
+        <table>
+          <tbody>
+            @for (s of saldos(); track s.proyectoId) {
+              <tr>
+                <td>
+                  <a [routerLink]="['/proyectos', s.proyectoId]">{{ s.proyecto }}</a>
+                  <div class="sub">{{ s.cliente }}</div>
+                </td>
+                <td class="num">{{ s.saldo | currency: 'PEN' : 'S/ ' }}</td>
+                <td class="acciones-fila">
+                  @if (s.linkWhatsApp) {
+                    <a class="btn btn-chico" [href]="s.linkWhatsApp" target="_blank" rel="noopener">WhatsApp</a>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    <div class="tarjeta">
+      <h2>Próximos vencimientos</h2>
+      @if (vencimientos().length === 0) {
+        <p class="vacio">Nada vence en los próximos 30 días.</p>
+      } @else {
+        <table>
+          <tbody>
+            @for (v of vencimientos(); track $index) {
+              <tr>
+                <td>
+                  {{ v.descripcion }}
+                  <div class="sub">{{ v.cliente }} · {{ v.fecha | date: 'dd/MM/yyyy' }}</div>
+                </td>
+                <td [class]="claseDias(v.diasRestantes)">{{ textoDias(v.diasRestantes) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  </div>
+}

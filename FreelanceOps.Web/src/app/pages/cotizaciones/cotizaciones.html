@@ -1,0 +1,161 @@
+<div class="cabecera">
+  <h1>Cotizaciones</h1>
+  <button class="btn btn-primario" type="button" (click)="abrirForm()">Nueva cotización</button>
+</div>
+
+@if (proyectoCreado() !== null) {
+  <div class="alerta alerta-ok">
+    Cotización aceptada. Se creó el proyecto.
+    <a [routerLink]="['/proyectos', proyectoCreado()]">Ver proyecto</a>
+  </div>
+}
+
+@if (formAbierto()) {
+  <form class="tarjeta" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <h2>Nueva cotización</h2>
+
+    @if (errorForm()) {
+      <div class="alerta alerta-error">{{ errorForm() }}</div>
+    }
+
+    <div class="rejilla" style="margin-bottom: 1rem">
+      <div class="campo">
+        <label for="cliente">Cliente *</label>
+        <select id="cliente" formControlName="clienteId">
+          <option [ngValue]="0">Elige un cliente…</option>
+          @for (c of clientes(); track c.id) {
+            <option [ngValue]="c.id">{{ c.nombre }}{{ c.empresa ? ' · ' + c.empresa : '' }}</option>
+          }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="descuento">Descuento (S/)</label>
+        <input id="descuento" type="number" min="0" step="0.01" formControlName="descuento" />
+      </div>
+    </div>
+
+    <h2>Ítems</h2>
+    <div formArrayName="items">
+      @for (item of items.controls; track item; let i = $index) {
+        <div class="fila-item" [formGroupName]="i">
+          <select formControlName="servicioId" [attr.aria-label]="'Servicio del ítem ' + (i + 1)">
+            <option [ngValue]="0">Personalizado</option>
+            @for (s of servicios(); track s.id) {
+              <option [ngValue]="s.id">{{ s.nombre }} — S/ {{ s.precioBase }}</option>
+            }
+          </select>
+          <input formControlName="descripcion" maxlength="300" placeholder="Descripción" aria-label="Descripción" />
+          <input type="number" min="1" max="100" formControlName="cantidad" aria-label="Cantidad" />
+          <input type="number" min="0" step="0.01" formControlName="precioUnitario" placeholder="Precio" aria-label="Precio unitario" />
+          <div class="num" style="padding-top: .5rem">{{ subtotalFila(i) | currency: 'PEN' : 'S/ ' }}</div>
+          <button class="btn btn-chico btn-peligro" type="button" (click)="quitarItem(i)" [disabled]="items.length === 1" aria-label="Quitar ítem">✕</button>
+        </div>
+      }
+    </div>
+    <button class="btn btn-chico" type="button" (click)="agregarItem()">Agregar ítem</button>
+
+    <div class="campo" style="margin-top: 1rem">
+      <label for="obs">Observaciones</label>
+      <textarea id="obs" rows="2" maxlength="1000" formControlName="observaciones"></textarea>
+    </div>
+
+    <div class="totales">
+      <div class="sub">Subtotal {{ subtotal() | currency: 'PEN' : 'S/ ' }}</div>
+      <div class="total">Total {{ total() | currency: 'PEN' : 'S/ ' }}</div>
+    </div>
+
+    <div class="acciones">
+      <button class="btn" type="button" (click)="cerrarForm()">Cancelar</button>
+      <button class="btn btn-primario" type="submit" [disabled]="guardando()">
+        {{ guardando() ? 'Guardando…' : 'Crear cotización' }}
+      </button>
+    </div>
+  </form>
+}
+
+@if (aceptando(); as c) {
+  <form class="tarjeta" [formGroup]="formAceptar" (ngSubmit)="aceptar()" novalidate>
+    <h2>Aceptar {{ c.codigo }}</h2>
+    <p class="sub">Esto convierte la cotización en proyecto. No se puede deshacer.</p>
+
+    @if (errorAceptar()) {
+      <div class="alerta alerta-error">{{ errorAceptar() }}</div>
+    }
+
+    <div class="rejilla">
+      <div class="campo" [class.invalido]="formAceptar.controls.nombreProyecto.invalid && formAceptar.controls.nombreProyecto.touched">
+        <label for="nombreProyecto">Nombre del proyecto *</label>
+        <input id="nombreProyecto" formControlName="nombreProyecto" maxlength="150" />
+      </div>
+      <div class="campo">
+        <label for="fechaEstimada">Entrega estimada</label>
+        <input id="fechaEstimada" type="date" formControlName="fechaEntregaEstimada" />
+      </div>
+    </div>
+    <div class="acciones">
+      <button class="btn" type="button" (click)="cerrarAceptar()">Cancelar</button>
+      <button class="btn btn-primario" type="submit" [disabled]="guardando()">Aceptar y crear proyecto</button>
+    </div>
+  </form>
+}
+
+<div class="tarjeta">
+  <div class="barra-filtros">
+    <label for="filtro" class="sub">Estado</label>
+    <select id="filtro" [value]="filtroEstado()" (change)="cambiarFiltro($any($event.target).value)">
+      <option value="">Todos</option>
+      @for (e of estados; track e) {
+        <option [value]="e">{{ e }}</option>
+      }
+    </select>
+  </div>
+
+  @if (error()) {
+    <div class="alerta alerta-error">{{ error() }}</div>
+  }
+
+  @if (cargando()) {
+    <p class="vacio">Cargando…</p>
+  } @else if (cotizaciones().length === 0 && !error()) {
+    <p class="vacio">No hay cotizaciones{{ filtroEstado() ? ' con ese estado' : ' todavía. Crea la primera con «Nueva cotización»' }}.</p>
+  } @else if (cotizaciones().length > 0) {
+    <div class="tabla-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Cliente</th>
+            <th>Fecha</th>
+            <th>Válida hasta</th>
+            <th>Estado</th>
+            <th class="num">Total</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of cotizaciones(); track c.id) {
+            <tr>
+              <td>{{ c.codigo }}</td>
+              <td>
+                {{ c.cliente }}
+                @if (c.empresa) {
+                  <div class="sub">{{ c.empresa }}</div>
+                }
+              </td>
+              <td>{{ c.fecha | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ c.fechaValidez | date: 'dd/MM/yyyy' }}</td>
+              <td><span [class]="'etiqueta estado-' + c.estado.toLowerCase()">{{ c.estado }}</span></td>
+              <td class="num">{{ c.total | currency: 'PEN' : 'S/ ' }}</td>
+              <td class="acciones-fila">
+                <a class="btn btn-chico" [href]="urlPdf(c.id)" target="_blank" rel="noopener">PDF</a>
+                @if (puedeAceptar(c.estado)) {
+                  <button class="btn btn-chico btn-primario" type="button" (click)="abrirAceptar(c)">Aceptar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

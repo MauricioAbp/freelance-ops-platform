@@ -1,0 +1,82 @@
+<div class="cabecera">
+  <h1>Reportes</h1>
+  <div class="barra-filtros" style="margin: 0">
+    <label for="anio" class="sub">Año</label>
+    <select id="anio" [value]="anio()" (change)="cambiarAnio($any($event.target).value)">
+      @for (a of anios; track a) { <option [value]="a">{{ a }}</option> }
+    </select>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="alerta alerta-error">{{ error() }}</div>
+}
+
+@if (cargando()) {
+  <p class="vacio">Cargando…</p>
+} @else {
+  <div class="tarjeta">
+    <h2>Ingresos por mes · {{ totalIngresos() | currency: 'PEN' : 'S/ ' }} en {{ anio() }}</h2>
+    @if (ingresos().length === 0) {
+      <p class="vacio">No hay pagos registrados en {{ anio() }}.</p>
+    } @else {
+      <table>
+        <thead><tr><th>Mes</th><th class="num">Pagos</th><th class="num">Cobrado</th><th class="celda-barra"></th></tr></thead>
+        <tbody>
+          @for (i of ingresos(); track i.mes) {
+            <tr>
+              <td>{{ meses[i.mes - 1] }}</td>
+              <td class="num">{{ i.cantidadPagos }}</td>
+              <td class="num">{{ i.total | currency: 'PEN' : 'S/ ' }}</td>
+              <td class="celda-barra"><div class="barra" [style.width.%]="porcentajeIngreso(i)"></div></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+
+  <div class="dos-col">
+    <div class="tarjeta">
+      <h2>Servicios más vendidos</h2>
+      @if (ventas().length === 0) {
+        <p class="vacio">Aún no hay cotizaciones aceptadas.</p>
+      } @else {
+        <table>
+          <thead><tr><th>Servicio</th><th class="num">Veces</th><th class="num">Monto</th><th class="celda-barra"></th></tr></thead>
+          <tbody>
+            @for (v of ventas(); track v.servicio) {
+              <tr>
+                <td>{{ v.servicio }}</td>
+                <td class="num">{{ v.vecesVendido }}</td>
+                <td class="num">{{ v.montoVendido | currency: 'PEN' : 'S/ ' }}</td>
+                <td class="celda-barra"><div class="barra" [style.width.%]="porcentajeVenta(v)"></div></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    <div class="tarjeta">
+      <h2>Conversión de cotizaciones · {{ anio() }}</h2>
+      @if (conversion().length === 0) {
+        <p class="vacio">Aún no hay cotizaciones enviadas.</p>
+      } @else {
+        <table>
+          <thead><tr><th>Mes</th><th class="num">Enviadas</th><th class="num">Aceptadas</th><th class="num">Tasa</th></tr></thead>
+          <tbody>
+            @for (c of conversion(); track c.mes) {
+              <tr>
+                <td>{{ meses[c.mes - 1] }}</td>
+                <td class="num">{{ c.enviadas }}</td>
+                <td class="num">{{ c.aceptadas }}</td>
+                <td class="num">{{ c.tasaPct }}%</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  </div>
+}

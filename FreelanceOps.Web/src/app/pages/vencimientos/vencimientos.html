@@ -1,0 +1,133 @@
+<div class="cabecera">
+  <h1>Vencimientos</h1>
+  <button class="btn btn-primario" type="button" (click)="abrirForm()">Nuevo vencimiento</button>
+</div>
+
+@if (aviso()) {
+  <div class="alerta alerta-ok">{{ aviso() }}</div>
+}
+@if (error()) {
+  <div class="alerta alerta-error">{{ error() }}</div>
+}
+
+@if (formAbierto()) {
+  <form class="tarjeta" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <h2>Nuevo vencimiento</h2>
+    @if (errorForm()) {
+      <div class="alerta alerta-error">{{ errorForm() }}</div>
+    }
+    <div class="rejilla">
+      <div class="campo">
+        <label for="proyecto">Proyecto *</label>
+        <select id="proyecto" formControlName="proyectoId">
+          <option [ngValue]="0">Elige un proyecto…</option>
+          @for (p of proyectos(); track p.id) {
+            <option [ngValue]="p.id">{{ p.nombre }} · {{ p.cliente }}</option>
+          }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="tipo">Tipo</label>
+        <select id="tipo" formControlName="tipo">
+          @for (t of tipos; track t) { <option [value]="t">{{ t }}</option> }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="descripcion">Descripción *</label>
+        <input id="descripcion" formControlName="descripcion" maxlength="200" placeholder="miempresa.com" />
+      </div>
+      <div class="campo">
+        <label for="fecha">Fecha de vencimiento *</label>
+        <input id="fecha" type="date" formControlName="fechaVencimiento" />
+      </div>
+      <div class="campo">
+        <label for="monto">Monto de renovación (S/)</label>
+        <input id="monto" type="number" min="0" step="0.01" formControlName="monto" />
+      </div>
+      <div class="campo">
+        <label for="paga">¿Quién paga?</label>
+        <select id="paga" formControlName="pagaCliente">
+          <option [ngValue]="true">El cliente</option>
+          <option [ngValue]="false">Yo</option>
+        </select>
+      </div>
+    </div>
+    <div class="acciones">
+      <button class="btn" type="button" (click)="cerrarForm()">Cancelar</button>
+      <button class="btn btn-primario" type="submit" [disabled]="guardando()">Guardar</button>
+    </div>
+  </form>
+}
+
+<div class="tarjeta">
+  <div class="cabecera" style="margin-bottom: .75rem">
+    <h2 style="margin: 0">Próximos</h2>
+    <div class="barra-filtros" style="margin: 0">
+      <label for="dias" class="sub">Ventana</label>
+      <select id="dias" [value]="dias()" (change)="cambiarDias($any($event.target).value)">
+        @for (d of opcionesDias; track d) { <option [value]="d">{{ d }} días</option> }
+      </select>
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <p class="vacio">Cargando…</p>
+  } @else if (proximos().length === 0) {
+    <p class="vacio">Nada vence en los próximos {{ dias() }} días.</p>
+  } @else {
+    <div class="tabla-scroll">
+      <table>
+        <thead>
+          <tr><th>Tipo</th><th>Cliente</th><th>Proyecto</th><th>Detalle</th><th>Fecha</th><th>Plazo</th><th class="num">Monto</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (v of proximos(); track $index) {
+            <tr>
+              <td><span class="etiqueta">{{ v.tipo }}</span></td>
+              <td>{{ v.cliente }}</td>
+              <td>{{ v.proyecto }}</td>
+              <td>{{ v.descripcion }}</td>
+              <td>{{ v.fecha | date: 'dd/MM/yyyy' }}</td>
+              <td [class]="claseDias(v.diasRestantes)">{{ textoDias(v.diasRestantes) }}</td>
+              <td class="num">{{ v.monto !== null ? (v.monto | currency: 'PEN' : 'S/ ') : '—' }}</td>
+              <td class="acciones-fila">
+                @if (v.telefono) {
+                  <a class="btn btn-chico" [href]="'https://wa.me/51' + v.telefono" target="_blank" rel="noopener">WhatsApp</a>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+<div class="tarjeta">
+  <h2>Pendientes de renovar</h2>
+  @if (pendientes().length === 0) {
+    <p class="vacio">No hay dominios ni hostings pendientes.</p>
+  } @else {
+    <div class="tabla-scroll">
+      <table>
+        <thead>
+          <tr><th>Tipo</th><th>Detalle</th><th>Proyecto</th><th>Vence</th><th class="num">Monto</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (v of pendientes(); track v.id) {
+            <tr>
+              <td><span class="etiqueta">{{ v.tipo }}</span></td>
+              <td>{{ v.descripcion }}</td>
+              <td>{{ nombreProyecto().get(v.proyectoId) ?? ('Proyecto ' + v.proyectoId) }}</td>
+              <td>{{ v.fechaVencimiento | date: 'dd/MM/yyyy' }}</td>
+              <td class="num">{{ v.monto !== null ? (v.monto | currency: 'PEN' : 'S/ ') : '—' }}</td>
+              <td class="acciones-fila">
+                <button class="btn btn-chico" type="button" (click)="renovar(v)">Marcar renovado</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

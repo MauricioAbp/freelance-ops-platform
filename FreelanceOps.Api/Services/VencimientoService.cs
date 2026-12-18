@@ -33,6 +33,17 @@ public class VencimientoService(FreelanceOpsContext db, DbConnectionFactory fact
         return v is null ? null : ADto(v);
     }
 
+        // Pendientes de renovar, con su id, del más cercano al más lejano
+    public async Task<List<VencimientoDto>> ListarPendientesAsync()
+    {
+        var lista = await db.Vencimientos
+            .AsNoTracking()
+            .Where(v => !v.Renovado)
+            .OrderBy(v => v.FechaVencimiento)
+            .ToListAsync();
+        return lista.Select(ADto).ToList();
+    }
+
     public async Task<VencimientoDto> CrearAsync(CrearVencimientoDto dto)
     {
         var tipo = NormalizarTipo(dto.Tipo);

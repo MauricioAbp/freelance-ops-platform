@@ -1,0 +1,144 @@
+<div class="cabecera">
+  <div>
+    <a routerLink="/proyectos" class="sub">← Proyectos</a>
+    <h1>{{ proyecto()?.nombre ?? 'Proyecto' }}</h1>
+  </div>
+  @if (proyecto(); as p) {
+    <span [class]="'etiqueta estado-' + p.estado.toLowerCase()">{{ p.estado }}</span>
+  }
+</div>
+
+@if (error()) {
+  <div class="alerta alerta-error">{{ error() }}</div>
+}
+@if (cargando()) {
+  <p class="vacio">Cargando…</p>
+}
+
+@if (proyecto(); as p) {
+  @if (aviso()) {
+    <div class="alerta alerta-ok">{{ aviso() }}</div>
+  }
+  @if (errorAccion()) {
+    <div class="alerta alerta-error">{{ errorAccion() }}</div>
+  }
+
+  <div class="tarjeta">
+    <div class="resumen-proyecto">
+      <div><div class="titulo">Cliente</div><div class="valor">{{ p.cliente }}</div></div>
+      <div><div class="titulo">Total</div><div class="valor">{{ p.montoTotal | currency: 'PEN' : 'S/ ' }}</div></div>
+      <div><div class="titulo">Pagado</div><div class="valor">{{ p.pagado | currency: 'PEN' : 'S/ ' }}</div></div>
+      <div><div class="titulo">Saldo</div><div class="valor" [class.vencido]="p.saldo > 0">{{ p.saldo | currency: 'PEN' : 'S/ ' }}</div></div>
+    </div>
+    <p class="sub" style="margin: 1rem 0 0">
+      Inicio {{ p.fechaInicio | date: 'dd/MM/yyyy' }}
+      @if (p.fechaEntregaEstimada) { · Estimada {{ p.fechaEntregaEstimada | date: 'dd/MM/yyyy' }} }
+      @if (p.fechaEntrega) { · Entregado {{ p.fechaEntrega | date: 'dd/MM/yyyy' }} }
+      @if (p.urlProduccion) { · <a [href]="p.urlProduccion" target="_blank" rel="noopener">{{ p.urlProduccion }}</a> }
+    </p>
+  </div>
+
+  <div class="dos-col">
+    @if (p.estado !== 'CANCELADO' && p.saldo > 0) {
+      <form class="tarjeta" [formGroup]="formPago" (ngSubmit)="registrarPago()" novalidate>
+        <h2>Registrar pago</h2>
+        <div class="rejilla">
+          <div class="campo" [class.invalido]="invalido(formPago.controls.monto)">
+            <label for="monto">Monto (S/) *</label>
+            <input id="monto" type="number" min="0.01" step="0.01" formControlName="monto" />
+            @if (invalido(formPago.controls.monto)) { <div class="error-campo">Debe ser mayor a 0.</div> }
+          </div>
+          <div class="campo">
+            <label for="fechaPago">Fecha</label>
+            <input id="fechaPago" type="date" formControlName="fecha" />
+          </div>
+          <div class="campo">
+            <label for="metodo">Método</label>
+            <select id="metodo" formControlName="metodo">
+              @for (m of metodos; track m) { <option [value]="m">{{ m }}</option> }
+            </select>
+          </div>
+          <div class="campo">
+            <label for="concepto">Concepto</label>
+            <select id="concepto" formControlName="concepto">
+              @for (c of conceptos; track c) { <option [value]="c">{{ c }}</option> }
+            </select>
+          </div>
+          <div class="campo ancho">
+            <label for="nota">Nota</label>
+            <input id="nota" formControlName="nota" maxlength="300" />
+          </div>
+        </div>
+        <div class="acciones">
+          <button class="btn btn-primario" type="submit" [disabled]="ocupado()">Registrar pago</button>
+        </div>
+      </form>
+    }
+
+    @if (abierto(p)) {
+      <div>
+        <form class="tarjeta" [formGroup]="formEstado" (ngSubmit)="cambiarEstado()">
+          <h2>Cambiar estado</h2>
+          <div class="barra-filtros">
+            <select formControlName="estado" aria-label="Nuevo estado">
+              @for (e of estadosCambiables; track e) { <option [value]="e">{{ e }}</option> }
+            </select>
+            <button class="btn" type="submit" [disabled]="ocupado()">Aplicar</button>
+          </div>
+        </form>
+
+        <form class="tarjeta" [formGroup]="formEntrega" (ngSubmit)="entregar()" novalidate>
+          <h2>Entregar proyecto</h2>
+          <p class="sub">Marca el proyecto como entregado e inicia el mantenimiento gratuito.</p>
+          <div class="rejilla">
+            <div class="campo ancho">
+              <label for="url">URL en producción</label>
+              <input id="url" formControlName="urlProduccion" maxlength="250" placeholder="https://…" />
+            </div>
+            <div class="campo">
+              <label for="fechaEntrega">Fecha de entrega</label>
+              <input id="fechaEntrega" type="date" formControlName="fechaEntrega" />
+            </div>
+            <div class="campo" [class.invalido]="invalido(formEntrega.controls.mesesGratis)">
+              <label for="meses">Meses gratis (0 a 60)</label>
+              <input id="meses" type="number" min="0" max="60" formControlName="mesesGratis" />
+            </div>
+            <div class="campo">
+              <label for="cuota">Cuota mensual después (S/)</label>
+              <input id="cuota" type="number" min="0" step="0.01" formControlName="cuotaMensual" />
+            </div>
+          </div>
+          <div class="acciones">
+            <button class="btn btn-primario" type="submit" [disabled]="ocupado()">Entregar</button>
+          </div>
+        </form>
+      </div>
+    }
+  </div>
+
+  <div class="tarjeta">
+    <h2>Pagos</h2>
+    @if (pagos().length === 0) {
+      <p class="vacio">Aún no hay pagos registrados.</p>
+    } @else {
+      <div class="tabla-scroll">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Concepto</th><th>Método</th><th class="num">Monto</th><th>Nota</th></tr>
+          </thead>
+          <tbody>
+            @for (pg of pagos(); track pg.id) {
+              <tr>
+                <td>{{ pg.fecha | date: 'dd/MM/yyyy' }}</td>
+                <td>{{ pg.concepto }}</td>
+                <td>{{ pg.metodo }}</td>
+                <td class="num">{{ pg.monto | currency: 'PEN' : 'S/ ' }}</td>
+                <td>{{ pg.nota ?? '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+}

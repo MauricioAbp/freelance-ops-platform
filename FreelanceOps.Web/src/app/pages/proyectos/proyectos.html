@@ -1,0 +1,58 @@
+<div class="cabecera">
+  <h1>Proyectos</h1>
+</div>
+
+<div class="tarjeta">
+  <div class="barra-filtros">
+    <label for="filtro" class="sub">Estado</label>
+    <select id="filtro" [value]="filtroEstado()" (change)="cambiarFiltro($any($event.target).value)">
+      <option value="">Todos</option>
+      @for (e of estados; track e) {
+        <option [value]="e">{{ e }}</option>
+      }
+    </select>
+  </div>
+
+  @if (error()) {
+    <div class="alerta alerta-error">{{ error() }}</div>
+  }
+
+  @if (cargando()) {
+    <p class="vacio">Cargando…</p>
+  } @else if (proyectos().length === 0 && !error()) {
+    <p class="vacio">No hay proyectos{{ filtroEstado() ? ' con ese estado' : ' todavía. Se crean al aceptar una cotización' }}.</p>
+  } @else if (proyectos().length > 0) {
+    <div class="tabla-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Proyecto</th>
+            <th>Cliente</th>
+            <th>Estado</th>
+            <th class="num">Total</th>
+            <th class="num">Pagado</th>
+            <th class="num">Saldo</th>
+            <th>Entrega</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of proyectos(); track p.id) {
+            <tr>
+              <td>{{ p.nombre }}</td>
+              <td>{{ p.cliente }}</td>
+              <td><span [class]="'etiqueta estado-' + p.estado.toLowerCase()">{{ p.estado }}</span></td>
+              <td class="num">{{ p.montoTotal | currency: 'PEN' : 'S/ ' }}</td>
+              <td class="num">{{ p.pagado | currency: 'PEN' : 'S/ ' }}</td>
+              <td class="num">{{ p.saldo | currency: 'PEN' : 'S/ ' }}</td>
+              <td>{{ (p.fechaEntrega ?? p.fechaEntregaEstimada) ? ((p.fechaEntrega ?? p.fechaEntregaEstimada) | date: 'dd/MM/yyyy') : '—' }}</td>
+              <td class="acciones-fila">
+                <a class="btn btn-chico" [routerLink]="['/proyectos', p.id]">Ver</a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
