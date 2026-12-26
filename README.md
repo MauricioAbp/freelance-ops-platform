@@ -1,6 +1,6 @@
 # FreelanceOps
 
-Plataforma web para administrar las operaciones de un negocio freelance de desarrollo web y software: clientes, cotizaciones, proyectos, pagos, vencimientos y reportes.
+Plataforma web para administrar las operaciones de un negocio freelance de desarrollo web y software: clientes, seguimiento comercial, cotizaciones, proyectos, pagos, vencimientos y reportes.
 
 El proyecto nace de una necesidad práctica: centralizar el seguimiento de clientes, propuestas, trabajos y cobros sin depender de hojas de cálculo. Actualmente cuenta con una API REST desarrollada con **ASP.NET Core 10**, una base de datos **SQL Server** y una interfaz web construida con **Angular**.
 
@@ -12,9 +12,10 @@ El proyecto nace de una necesidad práctica: centralizar el seguimiento de clien
 
 | Módulo | Funcionalidades |
 |---|---|
-| Inicio / Dashboard | Resumen de saldos pendientes, próximos vencimientos e ingresos del año. |
-| Clientes | Registro, búsqueda, edición y desactivación de clientes. |
-| Cotizaciones | Creación con servicios del catálogo o ítems personalizados, cálculo de importes, aceptación y generación de PDF. |
+| Inicio / Dashboard | Resumen de saldos pendientes, próximos vencimientos, ingresos del año y seguimientos de hoy. |
+| Clientes | Registro, búsqueda, edición, desactivación y ficha de cada cliente. |
+| Actividades e historial | Registro de llamadas, mensajes, correos, reuniones y notas; recordatorios de seguimiento y línea de tiempo por cliente. |
+| Cotizaciones | Creación con servicios del catálogo o ítems personalizados, cálculo de importes, envío, aceptación, rechazo con motivo, vencimiento y generación de PDF. |
 | Proyectos | Consulta, detalle, actualización de estado y entrega de proyectos. |
 | Pagos | Registro y consulta de pagos asociados a proyectos, con control del saldo pendiente. |
 | Vencimientos | Registro, actualización, consulta de pendientes y próximos vencimientos; permite marcar renovaciones. |
@@ -65,6 +66,7 @@ FreelanceOps/
 │       └── pages/         Pantallas de la aplicación
 │
 ├── database/
+│   ├── migraciones/       Cambios para una base ya existente
 │   └── freelance_ops.sql  Script de creación de la base de datos
 │
 └── FreelanceOps.slnx
@@ -75,7 +77,8 @@ FreelanceOps/
 | Módulo | EF Core | Dapper |
 |---|---|---|
 | Clientes | CRUD y desactivación lógica | — |
-| Cotizaciones | Creación y consulta de datos para PDF | Listado y aceptación mediante procedimiento almacenado |
+| Cotizaciones | Creación y consulta de datos para PDF | Listado sobre vista; envío, aceptación, rechazo y vencimiento mediante procedimientos almacenados |
+| Actividades | Registro y marcado como completadas | Seguimientos pendientes e historial sobre vistas |
 | Proyectos | Actualización de estado | Consultas, saldos, entrega y registro de pagos |
 | Vencimientos | Registro y actualización | Consulta de próximos vencimientos |
 | Reportes | — | Consultas sobre vistas SQL |
@@ -90,6 +93,7 @@ Entidades principales:
 
 - **Cliente:** información de las personas o empresas atendidas.
 - **Servicio:** catálogo de servicios que se pueden incluir en una cotización.
+- **Actividad:** contacto o nota con un cliente, con una próxima acción opcional.
 - **Cotizacion:** cabecera de una propuesta comercial.
 - **CotizacionDetalle:** conceptos, cantidades y precios de la cotización.
 - **Proyecto:** trabajo generado a partir de una cotización aceptada.
@@ -102,6 +106,8 @@ Relaciones principales:
 ```mermaid
 erDiagram
     Cliente ||--o{ Cotizacion : solicita
+    Cliente ||--o{ Actividad : registra
+    Cotizacion |o--o{ Actividad : origina
     Cotizacion ||--|{ CotizacionDetalle : contiene
     Servicio |o--o{ CotizacionDetalle : referencia
     Cotizacion ||--o| Proyecto : genera
@@ -119,21 +125,39 @@ erDiagram
 | `vw_SaldosPendientes` | Proyectos con deuda y datos de contacto del cliente. |
 | `vw_IngresosPorMes` | Dinero cobrado agrupado por año y mes. |
 | `vw_VentasPorServicio` | Servicios más vendidos a partir de cotizaciones aceptadas. |
-| `vw_TasaConversion` | Cotizaciones enviadas y aceptadas por mes. |
+| `vw_TasaConversion` | Cotizaciones enviadas, aceptadas, rechazadas, vencidas y abiertas por mes de envío, con la tasa de conversión. |
+| `vw_SeguimientosPendientes` | Próximas acciones sin completar de clientes activos. |
+| `vw_HistorialCliente` | Actividades, cotizaciones, proyectos y pagos de cada cliente en una línea de tiempo. |
 
 ### Procedimientos almacenados
 
 | Procedimiento | Descripción |
 |---|---|
-| `sp_AceptarCotizacion` | Valida y acepta una cotización y crea el proyecto dentro de una transacción. |
+| `sp_EnviarCotizacion` | Pasa un borrador a enviada y, opcionalmente, programa un seguimiento. |
+| `sp_AceptarCotizacion` | Valida y acepta una cotización, cierra sus seguimientos y crea el proyecto dentro de una transacción. |
+| `sp_RechazarCotizacion` | Rechaza una cotización enviada, guarda el motivo y cierra sus seguimientos. |
 | `sp_RegistrarPago` | Registra un pago y valida que no supere el saldo pendiente. |
 | `sp_EntregarProyecto` | Registra la entrega e inicia el mantenimiento gratuito. |
 | `sp_ProximosVencimientos` | Consulta dominios, hosting y mantenimientos próximos a vencer. |
-| `sp_MarcarCotizacionesVencidas` | Actualiza cotizaciones enviadas cuya fecha de validez ya terminó. El procedimiento existe en la base de datos, pero todavía no está expuesto como endpoint ni programado como tarea automática. |
+| `sp_MarcarCotizacionesVencidas` | Marca como vencidas las cotizaciones enviadas cuya validez ya terminó. La pantalla de Cotizaciones lo ejecuta al abrirse. |
 
 ### Concurrencia y transacciones
 
-Los procedimientos `sp_AceptarCotizacion` y `sp_RegistrarPago` utilizan transacciones y bloqueos `UPDLOCK, HOLDLOCK` para evitar que dos operaciones simultáneas acepten la misma cotización o registren pagos que excedan el saldo disponible.
+Los procedimientos que envían, aceptan o rechazan cotizaciones y `sp_RegistrarPago` utilizan transacciones y bloqueos `UPDLOCK, HOLDLOCK` para evitar que dos operaciones simultáneas cambien la misma cotización o registren pagos que excedan el saldo disponible.
+
+### Ciclo de vida de una cotización
+
+```mermaid
+stateDiagram-v2
+    [*] --> BORRADOR
+    BORRADOR --> ENVIADA : enviar
+    BORRADOR --> ACEPTADA : aceptar
+    ENVIADA --> ACEPTADA : aceptar
+    ENVIADA --> RECHAZADA : rechazar
+    ENVIADA --> VENCIDA : fin de validez
+```
+
+La tasa de conversión es `aceptadas / (aceptadas + rechazadas + vencidas)`. Las cotizaciones abiertas no cuentan hasta que se resuelven.
 
 ---
 
@@ -145,7 +169,8 @@ La aplicación Angular incluye las siguientes pantallas:
 |---|---|
 | `/inicio` | Dashboard con indicadores generales. |
 | `/clientes` | Gestión de clientes. |
-| `/cotizaciones` | Listado, creación, aceptación y descarga de cotizaciones PDF. |
+| `/clientes/:id` | Ficha del cliente: actividades, seguimientos pendientes e historial. |
+| `/cotizaciones` | Listado, creación, envío, aceptación, rechazo y descarga en PDF. |
 | `/proyectos` | Listado de proyectos. |
 | `/proyectos/:id` | Detalle del proyecto, pagos, estado y entrega. |
 | `/vencimientos` | Vencimientos pendientes, próximos y registro de renovaciones. |
@@ -174,15 +199,22 @@ cd freelance-ops-platform
 
 ### 2. Crear la base de datos
 
-Ejecuta `database/freelance_ops.sql` en SQL Server Management Studio o Azure Data Studio.
-
-También puedes utilizar `sqlcmd`:
+**Instalación nueva:** ejecuta `database/freelance_ops.sql` en SQL Server Management Studio o con `sqlcmd`:
 
 ```bash
-sqlcmd -S "localhost\\SQLEXPRESS" -E -f 65001 -i database/freelance_ops.sql
+sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/freelance_ops.sql
 ```
 
-El script crea la base de datos `FreelanceOps`, sus tablas, restricciones, índices, vistas, procedimientos almacenados y el catálogo inicial de servicios.
+El script crea la base de datos `FreelanceOps`, sus tablas, restricciones, índices, vistas, procedimientos almacenados y el catálogo inicial de servicios. En una instalación nueva no se ejecutan las migraciones.
+
+**Base creada con una versión anterior:** haz un backup y aplica en orden las migraciones que falten:
+
+```bash
+sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/001_ciclo_cotizacion.sql
+sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/002_actividades.sql
+```
+
+> No ejecutes la 001 después de la 002: restauraría versiones anteriores de los procedimientos almacenados.
 
 ### 3. Configurar la conexión
 
@@ -249,8 +281,21 @@ Es necesario mantener el backend y la base de datos en ejecución mientras se ut
 |---|---|---|
 | GET | `/api/cotizaciones?estado=` | Lista cotizaciones y permite filtrar por estado. |
 | POST | `/api/cotizaciones` | Crea una cotización con sus ítems. |
+| POST | `/api/cotizaciones/{id}/enviar` | Envía un borrador. |
 | POST | `/api/cotizaciones/{id}/aceptar` | Acepta la cotización y crea el proyecto. |
+| POST | `/api/cotizaciones/{id}/rechazar` | Rechaza una cotización enviada. |
+| POST | `/api/cotizaciones/vencer` | Marca como vencidas las enviadas fuera de fecha. |
 | GET | `/api/cotizaciones/{id}/pdf` | Genera y descarga la cotización en PDF. |
+
+### Actividades e historial
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/actividades/pendientes?dias=0&clienteId=` | Seguimientos atrasados y de los próximos N días (0 = hasta hoy). |
+| GET | `/api/actividades/{id}` | Obtiene una actividad. |
+| POST | `/api/actividades` | Registra una actividad. |
+| PUT | `/api/actividades/{id}/completar` | Marca su seguimiento como hecho. |
+| GET | `/api/clientes/{id}/historial?limite=200` | Línea de tiempo del cliente. |
 
 ### Proyectos y pagos
 
@@ -280,7 +325,7 @@ Es necesario mantener el backend y la base de datos en ejecución mientras se ut
 |---|---|---|
 | GET | `/api/reportes/ingresos-por-mes?anio=` | Consulta ingresos cobrados por mes. |
 | GET | `/api/reportes/ventas-por-servicio` | Consulta ventas agrupadas por servicio. |
-| GET | `/api/reportes/tasa-conversion?anio=` | Consulta cotizaciones enviadas frente a aceptadas. |
+| GET | `/api/reportes/tasa-conversion?anio=` | Consulta la tasa de conversión de cotizaciones. |
 
 ---
 
@@ -307,6 +352,46 @@ Solicitud `POST /api/cotizaciones`:
 ```
 
 Un ítem puede referenciar un servicio del catálogo mediante `servicioId` o ser personalizado mediante descripción y precio.
+
+### Enviar una cotización
+
+Solicitud `POST /api/cotizaciones/1/enviar` (cuerpo opcional):
+
+```json
+{
+  "fechaValidez": "2027-01-31",
+  "seguimientoDias": 3
+}
+```
+
+### Rechazar una cotización
+
+Solicitud `POST /api/cotizaciones/1/rechazar`:
+
+```json
+{
+  "motivo": "PRECIO",
+  "nota": "Fuera de su presupuesto"
+}
+```
+
+Motivos: `PRECIO`, `COMPETENCIA`, `SIN_PRESUPUESTO`, `SIN_RESPUESTA` y `OTRO`.
+
+### Registrar una actividad
+
+Solicitud `POST /api/actividades`:
+
+```json
+{
+  "clienteId": 1,
+  "tipo": "WHATSAPP",
+  "nota": "Pidió ajustar el alcance",
+  "proximaAccionFecha": "2027-01-10",
+  "proximaAccion": "Enviar propuesta actualizada"
+}
+```
+
+Tipos: `LLAMADA`, `WHATSAPP`, `CORREO`, `REUNION` y `NOTA`.
 
 ### Aceptar una cotización
 
@@ -386,8 +471,8 @@ Ejecutar pruebas de integración:
 dotnet test --filter "Categoria=Integracion"
 ```
 
-- **Unitarias:** cubren servicios de proyectos y vencimientos, listados y manejo global de errores mediante EF Core InMemory.
-- **Integración:** validan procedimientos almacenados como `sp_AceptarCotizacion` y `sp_RegistrarPago` contra SQL Server. Incluyen reglas de negocio, manejo de errores, rollback y concurrencia.
+- **Unitarias:** cubren servicios de actividades, proyectos y vencimientos, listados y manejo global de errores mediante EF Core InMemory.
+- **Integración:** validan el ciclo de cotización, las actividades, los pagos y el historial contra SQL Server. Incluyen reglas de negocio, manejo de errores, rollback y concurrencia.
 - Las pruebas de integración recrean una base separada llamada `FreelanceOps_Test` a partir de `database/freelance_ops.sql`; no utilizan la base de datos de trabajo.
 - Para utilizar otra instancia de SQL Server, se puede definir `FREELANCEOPS_TEST_SERVER`.
 
@@ -409,7 +494,8 @@ npm test
 - [x] Base de datos SQL Server con tablas, vistas y procedimientos almacenados.
 - [x] Gestión de clientes.
 - [x] Catálogo de servicios.
-- [x] Creación y aceptación de cotizaciones.
+- [x] Ciclo de cotización: envío, aceptación, rechazo y vencimiento.
+- [x] Actividades, seguimientos e historial por cliente.
 - [x] Generación de cotizaciones PDF.
 - [x] Gestión de proyectos y pagos.
 - [x] Registro, actualización y consulta de vencimientos.
@@ -421,11 +507,10 @@ npm test
 
 ### Pendiente / siguientes etapas
 
-- [ ] Exponer `sp_MarcarCotizacionesVencidas` mediante un servicio y ejecutar el proceso automáticamente.
 - [ ] Incorporar integración continua con GitHub Actions.
+- [ ] Programar el vencimiento de cotizaciones como tarea automática.
 - [ ] Ampliar la cobertura de pruebas y realizar pruebas funcionales completas del flujo frontend-backend.
-- [ ] Incorporar gestión de prospectos, oportunidades y actividades de seguimiento.
-- [ ] Mejorar el historial de interacciones con clientes.
+- [ ] Incorporar gestión de prospectos y oportunidades.
 - [ ] Diseñar e implementar autenticación y registro de usuarios.
 - [ ] Aislar los datos por usuario o espacio de trabajo (multi-tenancy).
 - [ ] Integrar Resend para correos de confirmación y notificaciones transaccionales.
