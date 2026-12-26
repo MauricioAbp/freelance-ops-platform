@@ -1,55 +1,204 @@
-@FreelanceOps.Api_HostAddress = http://localhost:5004
+# Peticiones de la API (extensión REST Client de VS Code).
+# Antes: dotnet run --project FreelanceOps.Api
+# Cuidado: POST, PUT, PATCH y DELETE modifican la base configurada en appsettings.
+# Cambia los Id de abajo por los de tus datos.
 
-GET {{FreelanceOps.Api_HostAddress}}/api/cotizaciones
-Accept: application/json
+@host = http://localhost:5004
+@clienteId = 1
+@cotizacionId = 1
+@proyectoId = 1
+@vencimientoId = 1
+@actividadId = 1
 
-###
 
-### Ciclo de la cotización (cambia el 1 por el Id de tu cotización)
-POST {{FreelanceOps.Api_HostAddress}}/api/cotizaciones/1/enviar
-Content-Type: application/json
+### ================= Clientes =================
 
-{ "fechaValidez": null }
-
-###
-
-POST {{FreelanceOps.Api_HostAddress}}/api/cotizaciones/1/rechazar
-Content-Type: application/json
-
-{ "motivo": "PRECIO", "nota": "Pidió algo más barato" }
+GET {{host}}/api/clientes?buscar=
 
 ###
-
-POST {{FreelanceOps.Api_HostAddress}}/api/cotizaciones/vencer
-
-###
-
-GET {{FreelanceOps.Api_HostAddress}}/api/reportes/tasa-conversion?anio=2026
+GET {{host}}/api/clientes/{{clienteId}}
 
 ###
-
-### Actividades y seguimientos (cambia los Id por los de tu base)
-POST {{FreelanceOps.Api_HostAddress}}/api/actividades
+POST {{host}}/api/clientes
 Content-Type: application/json
 
 {
-  "clienteId": 1,
+  "nombre": "Cliente Demo",
+  "empresa": "Empresa Demo",
+  "telefono": "999999999",
+  "email": "demo@example.com",
+  "rubro": "Comercio",
+  "origen": "REFERIDO",
+  "notas": null
+}
+
+###
+PUT {{host}}/api/clientes/{{clienteId}}
+Content-Type: application/json
+
+{
+  "nombre": "Cliente Demo",
+  "empresa": "Empresa Demo",
+  "telefono": "999999999",
+  "email": "demo@example.com",
+  "rubro": "Comercio",
+  "origen": "REFERIDO",
+  "notas": "Datos actualizados"
+}
+
+### Desactiva el cliente (borrado lógico)
+DELETE {{host}}/api/clientes/{{clienteId}}
+
+###
+GET {{host}}/api/clientes/{{clienteId}}/historial?limite=50
+
+
+### ================= Actividades =================
+
+GET {{host}}/api/actividades/pendientes?dias=7
+
+###
+GET {{host}}/api/actividades/{{actividadId}}
+
+###
+POST {{host}}/api/actividades
+Content-Type: application/json
+
+{
+  "clienteId": {{clienteId}},
   "tipo": "WHATSAPP",
   "nota": "Pidió un cambio en el logo",
-  "proximaAccionFecha": "2027-01-05",
+  "proximaAccionFecha": "{{$localDatetime 'YYYY-MM-DD' 7 d}}",
   "proximaAccion": "Enviar la nueva versión"
 }
 
 ###
+PUT {{host}}/api/actividades/{{actividadId}}/completar
 
-GET {{FreelanceOps.Api_HostAddress}}/api/actividades/pendientes?dias=0
+
+### ================= Servicios =================
+
+GET {{host}}/api/servicios
+
+
+### ================= Cotizaciones =================
+
+GET {{host}}/api/cotizaciones
 
 ###
+POST {{host}}/api/cotizaciones
+Content-Type: application/json
 
-PUT {{FreelanceOps.Api_HostAddress}}/api/actividades/1/completar
+{
+  "clienteId": {{clienteId}},
+  "descuento": 0,
+  "observaciones": "Cotización de prueba",
+  "items": [
+    { "servicioId": 1, "cantidad": 1 },
+    { "descripcion": "Integración con WhatsApp", "cantidad": 1, "precioUnitario": 120 }
+  ]
+}
 
 ###
-
-GET {{FreelanceOps.Api_HostAddress}}/api/clientes/1/historial?limite=50
+GET {{host}}/api/cotizaciones/{{cotizacionId}}/pdf
 
 ###
+POST {{host}}/api/cotizaciones/{{cotizacionId}}/enviar
+Content-Type: application/json
+
+{ "fechaValidez": null, "seguimientoDias": 3 }
+
+###
+POST {{host}}/api/cotizaciones/{{cotizacionId}}/aceptar
+Content-Type: application/json
+
+{ "nombreProyecto": "Web Empresa Demo", "fechaEntregaEstimada": "{{$localDatetime 'YYYY-MM-DD' 30 d}}" }
+
+###
+POST {{host}}/api/cotizaciones/{{cotizacionId}}/rechazar
+Content-Type: application/json
+
+{ "motivo": "PRECIO", "nota": "Pidió algo más económico" }
+
+###
+POST {{host}}/api/cotizaciones/vencer
+
+
+### ================= Proyectos y pagos =================
+
+GET {{host}}/api/proyectos
+
+###
+GET {{host}}/api/proyectos/{{proyectoId}}
+
+###
+GET {{host}}/api/proyectos/saldos-pendientes
+
+###
+PATCH {{host}}/api/proyectos/{{proyectoId}}/estado
+Content-Type: application/json
+
+{ "estado": "EN_DESARROLLO" }
+
+###
+GET {{host}}/api/proyectos/{{proyectoId}}/pagos
+
+###
+POST {{host}}/api/proyectos/{{proyectoId}}/pagos
+Content-Type: application/json
+
+{ "monto": 100, "metodo": "YAPE", "concepto": "ADELANTO" }
+
+### No se puede deshacer desde la API
+POST {{host}}/api/proyectos/{{proyectoId}}/entregar
+Content-Type: application/json
+
+{ "urlProduccion": "https://example.com", "mesesGratis": 6, "cuotaMensual": null }
+
+
+### ================= Vencimientos =================
+
+GET {{host}}/api/vencimientos
+
+###
+GET {{host}}/api/vencimientos/proximos?dias=30
+
+###
+GET {{host}}/api/vencimientos/{{vencimientoId}}
+
+###
+POST {{host}}/api/vencimientos
+Content-Type: application/json
+
+{
+  "proyectoId": {{proyectoId}},
+  "tipo": "DOMINIO",
+  "descripcion": "example.com",
+  "fechaVencimiento": "{{$localDatetime 'YYYY-MM-DD' 1 y}}",
+  "monto": 60,
+  "pagaCliente": true
+}
+
+###
+PUT {{host}}/api/vencimientos/{{vencimientoId}}
+Content-Type: application/json
+
+{
+  "tipo": "DOMINIO",
+  "descripcion": "example.com",
+  "fechaVencimiento": "{{$localDatetime 'YYYY-MM-DD' 1 y}}",
+  "monto": 60,
+  "pagaCliente": true,
+  "renovado": true
+}
+
+
+### ================= Reportes =================
+
+GET {{host}}/api/reportes/ingresos-por-mes
+
+###
+GET {{host}}/api/reportes/ventas-por-servicio
+
+###
+GET {{host}}/api/reportes/tasa-conversion
