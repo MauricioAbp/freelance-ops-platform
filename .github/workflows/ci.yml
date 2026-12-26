@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: API (.NET + SQL Server)
+    # Windows porque incluye SQL Server LocalDB y los tests usan autenticación de Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      FREELANCEOPS_TEST_SERVER: (localdb)\MSSQLLocalDB
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Iniciar SQL Server LocalDB
+        run: sqllocaldb start MSSQLLocalDB
+
+      - name: Compilar
+        run: dotnet build FreelanceOps.slnx --configuration Release
+
+      - name: Pruebas
+        run: dotnet test FreelanceOps.slnx --configuration Release --no-build
+
+  frontend:
+    name: Web (Angular)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: FreelanceOps.Web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: FreelanceOps.Web/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npm test -- --watch=false
