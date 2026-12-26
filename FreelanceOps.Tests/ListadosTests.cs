@@ -35,4 +35,52 @@ public class ListadosTests
 
         Assert.Equal(new[] { "pronto", "tarde" }, lista.Select(v => v.Descripcion));
     }
+
+    // InMemory distingue mayúsculas y SQL Server (con su collation por defecto) no:
+    // por eso las búsquedas de estas pruebas respetan las mayúsculas.
+    private static async Task<ClienteService> ClientesDePruebaAsync()
+    {
+        var db = TestHelpers.CrearContexto();
+        db.Clientes.AddRange(
+            new Cliente { Nombre = "Carla", Empresa = "Bodega Norte", Activo = true },
+            new Cliente { Nombre = "Ana", Empresa = null, Activo = true },
+            new Cliente { Nombre = "Bruno", Empresa = "Constructora Andina", Activo = true },
+            new Cliente { Nombre = "Andrea", Empresa = "Bodega Sur", Activo = false });
+        await db.SaveChangesAsync();
+        return new ClienteService(db);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Clientes_SinBusqueda_SoloActivosOrdenadosPorNombre(string? buscar)
+    {
+        var svc = await ClientesDePruebaAsync();
+
+        var lista = await svc.ListarAsync(buscar);
+
+        Assert.Equal(new[] { "Ana", "Bruno", "Carla" }, lista.Select(c => c.Nombre));
+    }
+
+    [Theory]
+    [InlineData("run", "Bruno")]      // coincide en el nombre
+    [InlineData("Andina", "Bruno")]   // coincide en la empresa
+    [InlineData("Bodega", "Carla")]   // la otra bodega está desactivada
+    public async Task Clientes_Busqueda_CoincideEnNombreOEmpresaSoloEntreActivos(string buscar, string esperado)
+    {
+        var svc = await ClientesDePruebaAsync();
+
+        var lista = await svc.ListarAsync(buscar);
+
+        Assert.Equal(esperado, Assert.Single(lista).Nombre);
+    }
+
+    [Fact]
+    public async Task Clientes_BusquedaSinCoincidencias_DevuelveListaVacia()
+    {
+        var svc = await ClientesDePruebaAsync();
+
+        Assert.Empty(await svc.ListarAsync("zzz"));
+    }
 }
