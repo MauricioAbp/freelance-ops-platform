@@ -63,19 +63,35 @@
       @if (conversion().length === 0) {
         <p class="vacio">Aún no hay cotizaciones enviadas.</p>
       } @else {
-        <table>
-          <thead><tr><th>Mes</th><th class="num">Enviadas</th><th class="num">Aceptadas</th><th class="num">Tasa</th></tr></thead>
-          <tbody>
-            @for (c of conversion(); track c.mes) {
+        <div class="tabla-scroll">
+          <table>
+            <thead>
               <tr>
-                <td>{{ meses[c.mes - 1] }}</td>
-                <td class="num">{{ c.enviadas }}</td>
-                <td class="num">{{ c.aceptadas }}</td>
-                <td class="num">{{ c.tasaPct }}%</td>
+                <th>Mes</th>
+                <th class="num">Env.</th>
+                <th class="num">Acept.</th>
+                <th class="num">Rech.</th>
+                <th class="num">Venc.</th>
+                <th class="num">Abiert.</th>
+                <th class="num">Tasa</th>
               </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              @for (c of conversion(); track c.mes) {
+                <tr>
+                  <td>{{ meses[c.mes - 1] }}</td>
+                  <td class="num">{{ c.enviadas }}</td>
+                  <td class="num">{{ c.aceptadas }}</td>
+                  <td class="num">{{ c.rechazadas }}</td>
+                  <td class="num">{{ c.vencidas }}</td>
+                  <td class="num">{{ c.abiertas }}</td>
+                  <td class="num">{{ c.tasaPct === null ? '—' : c.tasaPct + '%' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="sub">Por mes de envío. Tasa = aceptadas ÷ (aceptadas + rechazadas + vencidas); las abiertas aún no cuentan.</p>
       }
     </div>
   </div>

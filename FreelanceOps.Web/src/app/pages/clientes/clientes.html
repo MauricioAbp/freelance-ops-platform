@@ -103,7 +103,7 @@
         <tbody>
           @for (c of clientes(); track c.id) {
             <tr>
-              <td>{{ c.nombre }}</td>
+              <td><a [routerLink]="['/clientes', c.id]">{{ c.nombre }}</a></td>
               <td>{{ c.empresa ?? '—' }}</td>
               <td>
                 @if (c.telefono) {

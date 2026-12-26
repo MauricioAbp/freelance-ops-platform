@@ -101,6 +101,51 @@ public static class Bd
         return p.Get<int>("@ProyectoId");
     }
 
+    public static async Task<dynamic> EnviarCotizacionAsync(
+        int cotizacionId, DateTime? fechaValidez = null, int? seguimientoDias = null)
+    {
+        using var cn = Conectar();
+        var p = new DynamicParameters();
+        p.Add("@CotizacionId", cotizacionId);
+        p.Add("@FechaValidez", fechaValidez?.Date, DbType.Date);
+        p.Add("@SeguimientoDias", seguimientoDias, DbType.Int32);
+        return await cn.QuerySingleAsync("dbo.sp_EnviarCotizacion", p, commandType: CommandType.StoredProcedure);
+    }
+
+    public static async Task RechazarCotizacionAsync(int cotizacionId, string? motivo = "PRECIO", string? nota = null)
+    {
+        using var cn = Conectar();
+        var p = new DynamicParameters();
+        p.Add("@CotizacionId", cotizacionId);
+        p.Add("@Motivo", motivo, DbType.AnsiString, size: 20);
+        p.Add("@Nota", nota, DbType.String, size: 300);
+        await cn.ExecuteAsync("dbo.sp_RechazarCotizacion", p, commandType: CommandType.StoredProcedure);
+    }
+
+    public static async Task<int> MarcarVencidasAsync()
+    {
+        using var cn = Conectar();
+        return await cn.ExecuteScalarAsync<int>("dbo.sp_MarcarCotizacionesVencidas", commandType: CommandType.StoredProcedure);
+    }
+
+    public static Task<int> ClienteDeAsync(int cotizacionId) =>
+        EscalarAsync<int>("SELECT ClienteId FROM dbo.Cotizacion WHERE Id = @cotizacionId", new { cotizacionId });
+
+    // Inserta directo (sin pasar por el servicio) para poder probar los CHECK de la tabla
+    public static async Task<int> NuevaActividadAsync(
+        int clienteId, string tipo = "NOTA", string nota = "Nota de prueba", DateTime? fecha = null,
+        DateTime? proximaFecha = null, string? proximaAccion = null, int? cotizacionId = null, bool completada = false)
+    {
+        using var cn = Conectar();
+        return await cn.ExecuteScalarAsync<int>(
+            """
+            INSERT dbo.Actividad (ClienteId, CotizacionId, Tipo, Fecha, Nota, ProximaAccionFecha, ProximaAccion, Completada)
+            OUTPUT inserted.Id
+            VALUES (@clienteId, @cotizacionId, @tipo, @fecha, @nota, @proximaFecha, @proximaAccion, @completada)
+            """,
+            new { clienteId, cotizacionId, tipo, fecha = fecha ?? DateTime.Now, nota, proximaFecha = proximaFecha?.Date, proximaAccion, completada });
+    }
+
     public static async Task<int> NuevoProyectoAsync(decimal monto)
     {
         var cotizacionId = await NuevaCotizacionAsync(precios: [monto]);

@@ -15,6 +15,10 @@ export class ClientesService {
     return this.http.get<Cliente[]>(this.url, { params });
   }
 
+  obtener(id: number): Observable<Cliente> {
+    return this.http.get<Cliente>(`${this.url}/${id}`);
+  }
+
   crear(cliente: ClienteGuardar): Observable<Cliente> {
     return this.http.post<Cliente>(this.url, cliente);
   }

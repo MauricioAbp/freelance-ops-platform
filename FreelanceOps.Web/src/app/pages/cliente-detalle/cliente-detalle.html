@@ -1,0 +1,114 @@
+<div class="cabecera">
+  <div>
+    <a routerLink="/clientes" class="sub">← Clientes</a>
+    <h1>{{ cliente()?.nombre ?? 'Cliente' }}</h1>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="alerta alerta-error">{{ error() }}</div>
+}
+@if (cargando() && !cliente()) {
+  <p class="vacio">Cargando…</p>
+}
+
+@if (cliente(); as c) {
+  <div class="tarjeta">
+    <p class="sub" style="margin: 0">
+      {{ c.empresa ?? 'Sin empresa' }}
+      @if (c.telefono) {
+        · <a [href]="'https://wa.me/51' + c.telefono" target="_blank" rel="noopener">{{ c.telefono }}</a>
+      }
+      @if (c.email) { · {{ c.email }} }
+      @if (c.origen) { · Origen: {{ c.origen }} }
+    </p>
+    @if (c.notas) { <p style="margin: .75rem 0 0">{{ c.notas }}</p> }
+  </div>
+
+  @if (aviso()) { <div class="alerta alerta-ok">{{ aviso() }}</div> }
+  @if (errorAccion()) { <div class="alerta alerta-error">{{ errorAccion() }}</div> }
+
+  <div class="dos-col">
+    <form class="tarjeta" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+        <h2>Registrar actividad</h2>
+        <div class="rejilla">
+          <div class="campo">
+            <label for="tipo">Tipo</label>
+            <select id="tipo" formControlName="tipo">
+              @for (t of tipos; track t) { <option [value]="t">{{ t }}</option> }
+            </select>
+          </div>
+          <div class="campo">
+            <label for="fecha">Fecha (opcional)</label>
+            <input id="fecha" type="date" formControlName="fecha" />
+          </div>
+          <div class="campo ancho" [class.invalido]="invalido(form.controls.nota)">
+            <label for="notaAct">Nota *</label>
+            <input id="notaAct" formControlName="nota" maxlength="500" />
+            @if (invalido(form.controls.nota)) { <div class="error-campo">La nota es obligatoria.</div> }
+          </div>
+          <div class="campo">
+            <label for="proxFecha">Próxima acción: fecha</label>
+            <input id="proxFecha" type="date" formControlName="proximaAccionFecha" />
+          </div>
+          <div class="campo">
+            <label for="proxAccion">Próxima acción: qué</label>
+            <input id="proxAccion" formControlName="proximaAccion" maxlength="200" />
+          </div>
+        </div>
+        <div class="acciones">
+          <button class="btn btn-primario" type="submit" [disabled]="guardando()">Guardar actividad</button>
+        </div>
+      </form>
+
+    <div class="tarjeta">
+      <h2>Seguimientos pendientes</h2>
+      @if (pendientes().length === 0) {
+        <p class="vacio">Sin seguimientos pendientes.</p>
+      } @else {
+        <table>
+          <tbody>
+            @for (s of pendientes(); track s.id) {
+              <tr>
+                <td>
+                  {{ s.proximaAccion }}
+                  <div class="sub">
+                    {{ s.proximaAccionFecha | date: 'dd/MM/yyyy' }}
+                    @if (s.cotizacionCodigo) { · {{ s.cotizacionCodigo }} }
+                  </div>
+                </td>
+                <td [class]="claseDias(s.diasRestantes)">{{ textoDias(s.diasRestantes) }}</td>
+                <td class="acciones-fila">
+                  <button class="btn btn-chico" type="button" (click)="hecho(s)">Hecho</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Historial</h2>
+    @if (historial().length === 0) {
+      <p class="vacio">Todavía no hay nada registrado con este cliente.</p>
+    } @else {
+      <ol class="linea-tiempo">
+        @for (h of historial(); track $index) {
+          <li>
+            <span [class]="claseEvento(h)"></span>
+            <div class="evento">
+              <div>
+                <strong>{{ h.titulo }}</strong>
+                @if (h.monto !== null) { · {{ h.monto | currency: 'PEN' : 'S/ ' }} }
+              </div>
+              @if (h.detalle) { <div>{{ h.detalle }}</div> }
+              <div class="sub">{{ h.fecha | date: 'dd/MM/yyyy HH:mm' }} · {{ h.categoria }}</div>
+            </div>
+          </li>
+        }
+      </ol>
+    }
+  </div>
+}

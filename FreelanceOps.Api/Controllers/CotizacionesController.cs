@@ -1,6 +1,7 @@
 using FreelanceOps.Api.DTOs;
 using FreelanceOps.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace FreelanceOps.Api.Controllers;
 
@@ -27,6 +28,24 @@ public class CotizacionesController(
         var proyectoId = await service.AceptarAsync(id, dto);
         return Ok(new { proyectoId });
     }
+
+    // El cuerpo es opcional: sin él se envía con la fecha de validez que ya tiene la cotización
+    [HttpPost("{id:int}/enviar")]
+    public async Task<ActionResult<EnviarCotizacionResultadoDto>> Enviar(
+        int id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] EnviarCotizacionDto? dto) =>
+        Ok(await service.EnviarAsync(id, dto?.FechaValidez, dto?.SeguimientoDias));
+
+    [HttpPost("{id:int}/rechazar")]
+    public async Task<IActionResult> Rechazar(int id, RechazarCotizacionDto dto)
+    {
+        await service.RechazarAsync(id, dto);
+        return NoContent();
+    }
+
+    // Pasa a VENCIDA las enviadas fuera de fecha. Se puede llamar a diario o al abrir la pantalla
+    [HttpPost("vencer")]
+    public async Task<IActionResult> Vencer() =>
+        Ok(new { vencidas = await service.MarcarVencidasAsync() });
 
     [HttpGet("{id:int}/pdf")]
     [Produces("application/pdf")]

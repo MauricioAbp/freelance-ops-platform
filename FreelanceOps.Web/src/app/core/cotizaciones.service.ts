@@ -1,7 +1,14 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AceptarCotizacion, CotizacionCrear, CotizacionResumen } from './models';
+import {
+  AceptarCotizacion,
+  CotizacionCrear,
+  CotizacionResumen,
+  EnviarCotizacion,
+  EnviarCotizacionResultado,
+  RechazarCotizacion,
+} from './models';
 
 @Injectable({ providedIn: 'root' })
 export class CotizacionesService {
@@ -20,6 +27,19 @@ export class CotizacionesService {
 
   aceptar(id: number, dto: AceptarCotizacion): Observable<{ proyectoId: number }> {
     return this.http.post<{ proyectoId: number }>(`${this.url}/${id}/aceptar`, dto);
+  }
+
+  enviar(id: number, dto: EnviarCotizacion): Observable<EnviarCotizacionResultado> {
+    return this.http.post<EnviarCotizacionResultado>(`${this.url}/${id}/enviar`, dto);
+  }
+
+  rechazar(id: number, dto: RechazarCotizacion): Observable<void> {
+    return this.http.post<void>(`${this.url}/${id}/rechazar`, dto);
+  }
+
+  // Pasa a VENCIDA las enviadas con la validez pasada; devuelve cuántas cambió
+  vencer(): Observable<{ vencidas: number }> {
+    return this.http.post<{ vencidas: number }>(`${this.url}/vencer`, {});
   }
 
   // El PDF se descarga con un enlace normal; el navegador se encarga

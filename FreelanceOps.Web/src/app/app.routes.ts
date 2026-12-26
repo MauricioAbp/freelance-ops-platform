@@ -13,6 +13,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/clientes/clientes').then(m => m.Clientes),
   },
   {
+    path: 'clientes/:id',
+    title: 'Cliente · FreelanceOps',
+    loadComponent: () => import('./pages/cliente-detalle/cliente-detalle').then(m => m.ClienteDetalle),
+  },
+  {
     path: 'cotizaciones',
     title: 'Cotizaciones · FreelanceOps',
     loadComponent: () => import('./pages/cotizaciones/cotizaciones').then(m => m.Cotizaciones),

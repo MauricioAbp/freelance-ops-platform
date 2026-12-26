@@ -12,6 +12,8 @@ public partial class FreelanceOpsContext : DbContext
     {
     }
 
+    public virtual DbSet<Actividad> Actividades { get; set; }
+
     public virtual DbSet<Cliente> Clientes { get; set; }
 
     public virtual DbSet<Cotizacion> Cotizacions { get; set; }
@@ -84,6 +86,10 @@ public partial class FreelanceOpsContext : DbContext
                 .HasDefaultValue("BORRADOR");
             entity.Property(e => e.Fecha).HasDefaultValueSql("(CONVERT([date],getdate()))");
             entity.Property(e => e.FechaValidez).HasDefaultValueSql("(dateadd(day,(15),CONVERT([date],getdate())))");
+            entity.Property(e => e.MotivoRechazo)
+                .HasMaxLength(20)
+                .IsUnicode(false);
+            entity.Property(e => e.NotaRespuesta).HasMaxLength(300);
             entity.Property(e => e.Observaciones).HasMaxLength(1000);
 
             entity.HasOne(d => d.Cliente).WithMany(p => p.Cotizacions)
@@ -230,6 +236,25 @@ public partial class FreelanceOpsContext : DbContext
                 .HasConstraintName("FK__Vencimien__Proye__6754599E");
         });
 
+        modelBuilder.Entity<Actividad>(entity =>
+        {
+            entity.ToTable("Actividad");
+
+            entity.HasIndex(e => new { e.ClienteId, e.Fecha }, "IX_Actividad_Cliente");
+
+            entity.HasIndex(e => new { e.Completada, e.ProximaAccionFecha }, "IX_Actividad_Seguimiento");
+
+            entity.Property(e => e.Nota).HasMaxLength(500);
+            entity.Property(e => e.ProximaAccion).HasMaxLength(200);
+            entity.Property(e => e.Tipo)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+
+            // Sin propiedades de navegación: solo se declara la relación con la llave foránea
+            entity.HasOne<Cliente>().WithMany().HasForeignKey(e => e.ClienteId);
+            entity.HasOne<Cotizacion>().WithMany().HasForeignKey(e => e.CotizacionId);
+        });
+
         modelBuilder.Entity<VwCotizacionesResuman>(entity =>
         {
             entity
@@ -244,6 +269,9 @@ public partial class FreelanceOpsContext : DbContext
             entity.Property(e => e.Empresa).HasMaxLength(150);
             entity.Property(e => e.Estado)
                 .HasMaxLength(10)
+                .IsUnicode(false);
+            entity.Property(e => e.MotivoRechazo)
+                .HasMaxLength(20)
                 .IsUnicode(false);
             entity.Property(e => e.Subtotal).HasColumnType("decimal(38, 2)");
             entity.Property(e => e.Total).HasColumnType("decimal(38, 2)");

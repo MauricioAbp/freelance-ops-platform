@@ -14,7 +14,8 @@ public class CotizacionService(FreelanceOpsContext db, DbConnectionFactory facto
     {
         using var cn = factory.Create();
         const string sql = """
-            SELECT Id, Codigo, Cliente, Empresa, Fecha, FechaValidez, Estado, Subtotal, Descuento, Total
+            SELECT Id, Codigo, Cliente, Empresa, Fecha, FechaValidez, Estado, Subtotal, Descuento, Total,
+                   FechaEnvio, FechaRespuesta, MotivoRechazo
             FROM dbo.vw_CotizacionesResumen
             WHERE (@Estado IS NULL OR Estado = @Estado)
             ORDER BY Fecha DESC, Id DESC
@@ -112,5 +113,38 @@ public class CotizacionService(FreelanceOpsContext db, DbConnectionFactory facto
 
         await cn.ExecuteAsync("dbo.sp_AceptarCotizacion", p, commandType: CommandType.StoredProcedure);
         return p.Get<int>("@ProyectoId");
+    }
+
+    // Dapper + SP: BORRADOR -> ENVIADA (opcionalmente renueva la fecha de validez)
+    public async Task<EnviarCotizacionResultadoDto> EnviarAsync(int id, DateTime? fechaValidez, int? seguimientoDias = null)
+    {
+        using var cn = factory.Create();
+        var p = new DynamicParameters();
+        p.Add("@CotizacionId", id);
+        p.Add("@FechaValidez", fechaValidez?.Date, DbType.Date);
+        p.Add("@SeguimientoDias", seguimientoDias, DbType.Int32);
+
+        return await cn.QuerySingleAsync<EnviarCotizacionResultadoDto>(
+            "dbo.sp_EnviarCotizacion", p, commandType: CommandType.StoredProcedure);
+    }
+
+    // Dapper + SP: ENVIADA -> RECHAZADA con motivo. Las reglas (estado, motivo válido) las valida el SP
+    public async Task RechazarAsync(int id, RechazarCotizacionDto dto)
+    {
+        using var cn = factory.Create();
+        var p = new DynamicParameters();
+        p.Add("@CotizacionId", id);
+        p.Add("@Motivo", dto.Motivo, DbType.AnsiString, size: 20);
+        p.Add("@Nota", dto.Nota, DbType.String, size: 300);
+
+        await cn.ExecuteAsync("dbo.sp_RechazarCotizacion", p, commandType: CommandType.StoredProcedure);
+    }
+
+    // Dapper + SP: pasa a VENCIDA las ENVIADAS con la validez pasada; devuelve cuántas cambió
+    public async Task<int> MarcarVencidasAsync()
+    {
+        using var cn = factory.Create();
+        return await cn.ExecuteScalarAsync<int>(
+            "dbo.sp_MarcarCotizacionesVencidas", commandType: CommandType.StoredProcedure);
     }
 }

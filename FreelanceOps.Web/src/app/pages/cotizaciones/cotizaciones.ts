@@ -5,7 +5,14 @@ import { RouterLink } from '@angular/router';
 import { ClientesService } from '../../core/clientes.service';
 import { CotizacionesService } from '../../core/cotizaciones.service';
 import { mensajeDeError } from '../../core/errores';
-import { Cliente, CotizacionCrear, CotizacionResumen, ESTADOS_COTIZACION, Servicio } from '../../core/models';
+import {
+  Cliente,
+  CotizacionCrear,
+  CotizacionResumen,
+  ESTADOS_COTIZACION,
+  MOTIVOS_RECHAZO,
+  Servicio,
+} from '../../core/models';
 import { ServiciosService } from '../../core/servicios.service';
 
 @Component({
@@ -20,12 +27,14 @@ export class Cotizaciones {
   private readonly fb = inject(FormBuilder);
 
   protected readonly estados = ESTADOS_COTIZACION;
+  protected readonly motivos = MOTIVOS_RECHAZO;
 
   protected readonly cotizaciones = signal<CotizacionResumen[]>([]);
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly filtroEstado = signal('');
   protected readonly proyectoCreado = signal<number | null>(null);
+  protected readonly aviso = signal<string | null>(null);
 
   // Formulario de nueva cotización
   protected readonly formAbierto = signal(false);
@@ -50,8 +59,34 @@ export class Cotizaciones {
     fechaEntregaEstimada: [''],
   });
 
+  // Enviar cotización
+  protected readonly enviando = signal<CotizacionResumen | null>(null);
+  protected readonly errorEnviar = signal<string | null>(null);
+  protected readonly formEnviar = this.fb.nonNullable.group({
+    fechaValidez: ['', [Validators.required]],
+    // Días hasta el recordatorio de seguimiento; vacío o 0 = sin recordatorio
+    seguimientoDias: this.fb.control<number | null>(3, [Validators.min(0), Validators.max(60)]),
+  });
+
+  // Rechazar cotización
+  protected readonly rechazando = signal<CotizacionResumen | null>(null);
+  protected readonly errorRechazar = signal<string | null>(null);
+  protected readonly formRechazar = this.fb.nonNullable.group({
+    motivo: ['PRECIO', [Validators.required]],
+    nota: ['', [Validators.maxLength(300)]],
+  });
+
   constructor() {
-    this.cargar();
+    // Antes de listar se marcan las vencidas, así nunca se ve una ENVIADA que ya caducó.
+    // Si falla (API caída), igual se intenta listar para mostrar el error real.
+    this.api.vencer().subscribe({
+      next: r => {
+        if (r.vencidas > 0)
+          this.aviso.set(`${r.vencidas} cotización(es) pasaron a VENCIDA por fecha de validez.`);
+        this.cargar();
+      },
+      error: () => this.cargar(),
+    });
   }
 
   protected cargar() {
@@ -99,6 +134,7 @@ export class Cotizaciones {
   protected abrirForm() {
     this.errorForm.set(null);
     this.proyectoCreado.set(null);
+    this.aviso.set(null);
     this.formAbierto.set(true);
 
     if (this.clientes().length === 0)
@@ -182,6 +218,9 @@ export class Cotizaciones {
   // ---------- Aceptar ----------
 
   protected abrirAceptar(c: CotizacionResumen) {
+    this.cerrarEnviar();
+    this.cerrarRechazar();
+    this.aviso.set(null);
     this.formAceptar.reset({ nombreProyecto: `Web ${c.empresa ?? c.cliente}`, fechaEntregaEstimada: '' });
     this.errorAceptar.set(null);
     this.proyectoCreado.set(null);
@@ -220,5 +259,116 @@ export class Cotizaciones {
 
   protected puedeAceptar(estado: string): boolean {
     return estado === 'BORRADOR' || estado === 'ENVIADA';
+  }
+
+  // ---------- Enviar ----------
+
+  protected puedeEnviar(estado: string): boolean {
+    return estado === 'BORRADOR';
+  }
+
+  // yyyy-MM-dd en hora local (toISOString usaría UTC y en Lima, de noche, daría el día siguiente)
+  private fechaLocal(d: Date): string {
+    const mes = String(d.getMonth() + 1).padStart(2, '0');
+    const dia = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mes}-${dia}`;
+  }
+
+  protected abrirEnviar(c: CotizacionResumen) {
+    this.cerrarAceptar();
+    this.cerrarRechazar();
+
+    // Se propone la validez que ya tiene; si ya pasó, 15 días desde hoy (el SP no deja enviar con fecha pasada)
+    let validez = c.fechaValidez.slice(0, 10);
+    if (validez < this.fechaLocal(new Date())) {
+      const d = new Date();
+      d.setDate(d.getDate() + 15);
+      validez = this.fechaLocal(d);
+    }
+
+    this.formEnviar.reset({ fechaValidez: validez, seguimientoDias: 3 });
+    this.errorEnviar.set(null);
+    this.proyectoCreado.set(null);
+    this.aviso.set(null);
+    this.enviando.set(c);
+  }
+
+  protected cerrarEnviar() {
+    this.enviando.set(null);
+  }
+
+  protected enviar() {
+    const c = this.enviando();
+    if (!c) return;
+    if (this.formEnviar.invalid) {
+      this.formEnviar.markAllAsTouched();
+      return;
+    }
+
+    this.guardando.set(true);
+    const v = this.formEnviar.getRawValue();
+    const dias = v.seguimientoDias ? Math.trunc(v.seguimientoDias) : null;
+    this.api.enviar(c.id, { fechaValidez: v.fechaValidez, seguimientoDias: dias }).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.enviando.set(null);
+        this.aviso.set(
+          `${c.codigo} marcada como ENVIADA.` + (dias ? ` Seguimiento programado en ${dias} día${dias === 1 ? '' : 's'}.` : ''),
+        );
+        this.cargar();
+      },
+      error: e => {
+        this.guardando.set(false);
+        this.errorEnviar.set(mensajeDeError(e));
+      },
+    });
+  }
+
+  // ---------- Rechazar ----------
+
+  protected puedeRechazar(estado: string): boolean {
+    return estado === 'ENVIADA';
+  }
+
+  protected abrirRechazar(c: CotizacionResumen) {
+    this.cerrarAceptar();
+    this.cerrarEnviar();
+    this.formRechazar.reset({ motivo: 'PRECIO', nota: '' });
+    this.errorRechazar.set(null);
+    this.proyectoCreado.set(null);
+    this.aviso.set(null);
+    this.rechazando.set(c);
+  }
+
+  protected cerrarRechazar() {
+    this.rechazando.set(null);
+  }
+
+  protected rechazar() {
+    const c = this.rechazando();
+    if (!c) return;
+    if (this.formRechazar.invalid) {
+      this.formRechazar.markAllAsTouched();
+      return;
+    }
+
+    const v = this.formRechazar.getRawValue();
+    this.guardando.set(true);
+    this.api.rechazar(c.id, { motivo: v.motivo, nota: v.nota.trim() || null }).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.rechazando.set(null);
+        this.aviso.set(`${c.codigo} marcada como RECHAZADA.`);
+        this.cargar();
+      },
+      error: e => {
+        this.guardando.set(false);
+        this.errorRechazar.set(mensajeDeError(e));
+      },
+    });
+  }
+
+  protected etiquetaMotivo(valor: string | null): string {
+    return this.motivos.find(m => m.valor === valor)?.etiqueta ?? valor ?? '';
   }
 }

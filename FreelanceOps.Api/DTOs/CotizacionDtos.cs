@@ -18,6 +18,17 @@ public record AceptarCotizacionDto(
     [Required, MaxLength(150)] string NombreProyecto,
     DateTime? FechaEntregaEstimada);
 
+// La fecha de validez es opcional: si se indica, reemplaza a la de la cotización al enviarla
+// SeguimientoDias (1 a 60): si se indica, se programa un recordatorio de seguimiento para ese día
+public record EnviarCotizacionDto(DateTime? FechaValidez, [Range(1, 60)] int? SeguimientoDias = null);
+
+public record EnviarCotizacionResultadoDto(DateTime FechaEnvio, DateTime FechaValidez);
+
+// Motivos válidos (los valida sp_RechazarCotizacion): PRECIO, COMPETENCIA, SIN_PRESUPUESTO, SIN_RESPUESTA, OTRO
+public record RechazarCotizacionDto(
+    [Required, MaxLength(20)] string Motivo,
+    [MaxLength(300)] string? Nota);
+
 public class CotizacionResumenDto
 {
     public int Id { get; set; }
@@ -30,4 +41,7 @@ public class CotizacionResumenDto
     public decimal Subtotal { get; set; }
     public decimal Descuento { get; set; }
     public decimal Total { get; set; }
+    public DateTime? FechaEnvio { get; set; }
+    public DateTime? FechaRespuesta { get; set; }
+    public string? MotivoRechazo { get; set; }
 }

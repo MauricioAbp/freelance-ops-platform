@@ -25,6 +25,39 @@
     </div>
   </div>
 
+  <div class="tarjeta">
+    <h2>Seguimientos de hoy</h2>
+    @if (errorSeguimiento()) {
+      <div class="alerta alerta-error">{{ errorSeguimiento() }}</div>
+    }
+    @if (seguimientos().length === 0) {
+      <p class="vacio">No tienes seguimientos pendientes para hoy.</p>
+    } @else {
+      <table>
+        <tbody>
+          @for (s of seguimientos(); track s.id) {
+            <tr>
+              <td>
+                {{ s.proximaAccion }}
+                <div class="sub">
+                  <a [routerLink]="['/clientes', s.clienteId]">{{ s.cliente }}</a>
+                  @if (s.cotizacionCodigo) { · {{ s.cotizacionCodigo }} }
+                </div>
+              </td>
+              <td [class]="s.diasRestantes < 0 ? 'vencido' : 'pronto'">{{ textoSeguimiento(s.diasRestantes) }}</td>
+              <td class="acciones-fila">
+                @if (s.linkWhatsApp) {
+                  <a class="btn btn-chico" [href]="s.linkWhatsApp" target="_blank" rel="noopener">WhatsApp</a>
+                }
+                <button class="btn btn-chico" type="button" (click)="hecho(s)">Hecho</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+
   <div class="dos-col">
     <div class="tarjeta">
       <h2>Quién me debe</h2>

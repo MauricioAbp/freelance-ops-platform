@@ -3,7 +3,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { mensajeDeError } from '../../core/errores';
-import { IngresoMensual, SaldoPendiente, VencimientoProximo } from '../../core/models';
+import { ActividadesService } from '../../core/actividades.service';
+import { IngresoMensual, SaldoPendiente, SeguimientoPendiente, VencimientoProximo } from '../../core/models';
 import { ProyectosService } from '../../core/proyectos.service';
 import { ReportesService } from '../../core/reportes.service';
 import { VencimientosService } from '../../core/vencimientos.service';
@@ -17,12 +18,15 @@ export class Inicio {
   private readonly proyectosApi = inject(ProyectosService);
   private readonly vencimientosApi = inject(VencimientosService);
   private readonly reportesApi = inject(ReportesService);
+  private readonly actividadesApi = inject(ActividadesService);
 
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly saldos = signal<SaldoPendiente[]>([]);
   protected readonly vencimientos = signal<VencimientoProximo[]>([]);
   protected readonly ingresos = signal<IngresoMensual[]>([]);
+  protected readonly seguimientos = signal<SeguimientoPendiente[]>([]);
+  protected readonly errorSeguimiento = signal<string | null>(null);
 
   protected readonly porCobrar = computed(() => this.saldos().reduce((s, x) => s + x.saldo, 0));
   protected readonly cobradoMes = computed(() => {
@@ -36,11 +40,13 @@ export class Inicio {
       saldos: this.proyectosApi.saldosPendientes(),
       vencimientos: this.vencimientosApi.proximos(30),
       ingresos: this.reportesApi.ingresosPorMes(new Date().getFullYear()),
+      seguimientos: this.actividadesApi.pendientes(0),
     }).subscribe({
       next: r => {
         this.saldos.set(r.saldos);
         this.vencimientos.set(r.vencimientos);
         this.ingresos.set(r.ingresos);
+        this.seguimientos.set(r.seguimientos);
         this.cargando.set(false);
       },
       error: e => {
@@ -48,6 +54,20 @@ export class Inicio {
         this.cargando.set(false);
       },
     });
+  }
+
+  // Marca el seguimiento como hecho y lo quita de la lista sin recargar toda la pantalla
+  protected hecho(s: SeguimientoPendiente) {
+    this.errorSeguimiento.set(null);
+    this.actividadesApi.completar(s.id).subscribe({
+      next: () => this.seguimientos.update(lista => lista.filter(x => x.id !== s.id)),
+      error: e => this.errorSeguimiento.set(mensajeDeError(e)),
+    });
+  }
+
+  protected textoSeguimiento(dias: number): string {
+    if (dias < 0) return `Atrasado ${-dias} d`;
+    return 'Hoy';
   }
 
   protected claseDias(dias: number): string {

@@ -155,9 +155,19 @@ h2 { font-size: 1.1rem; margin: 0 0 1rem; }
 /* Barras de reportes */
 .celda-barra { width: 40%; }
 .barra { height: 10px; border-radius: 999px; background: var(--primario); min-width: 2px; }
-.vencido { color: var(--peligro); font-weight: 600; }
-.pronto { color: #b45309; font-weight: 600; }
+.vencido { color: var(--peligro); font-weight: 600; white-space: nowrap; }
+.pronto { color: #b45309; font-weight: 600; white-space: nowrap; }
 .resumen-proyecto { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
 @media (max-width: 800px) { .resumen-proyecto { grid-template-columns: 1fr 1fr; } }
 .resumen-proyecto .titulo { color: var(--suave); font-size: .8rem; }
 .resumen-proyecto .valor { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Línea de tiempo del cliente */
+.linea-tiempo { list-style: none; margin: 0; padding: 0 0 0 .5rem; border-left: 2px solid var(--borde); }
+.linea-tiempo li { position: relative; padding: 0 0 1rem 1.25rem; }
+.linea-tiempo li:last-child { padding-bottom: 0; }
+.linea-tiempo .punto { position: absolute; left: -.5rem; top: .35rem; width: .75rem; height: .75rem; border-radius: 50%; background: var(--suave); border: 2px solid var(--panel); transform: translateX(-1px); }
+.linea-tiempo .punto-actividad { background: var(--primario); }
+.linea-tiempo .punto-cotizacion { background: #b45309; }
+.linea-tiempo .punto-proyecto { background: #6d28d9; }
+.linea-tiempo .punto-pago { background: #15803d; }

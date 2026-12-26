@@ -40,7 +40,7 @@ public class ReporteService(DbConnectionFactory factory)
 
         return await cn.QueryAsync<TasaConversionDto>(
             """
-            SELECT Anio, Mes, Enviadas, Aceptadas, TasaPct
+            SELECT Anio, Mes, Enviadas, Aceptadas, Rechazadas, Vencidas, Abiertas, TasaPct
             FROM dbo.vw_TasaConversion
             WHERE @Anio IS NULL OR Anio = @Anio
             ORDER BY Anio, Mes

@@ -1,6 +1,55 @@
 @FreelanceOps.Api_HostAddress = http://localhost:5004
 
-GET {{FreelanceOps.Api_HostAddress}}/weatherforecast/
+GET {{FreelanceOps.Api_HostAddress}}/api/cotizaciones
 Accept: application/json
+
+###
+
+### Ciclo de la cotización (cambia el 1 por el Id de tu cotización)
+POST {{FreelanceOps.Api_HostAddress}}/api/cotizaciones/1/enviar
+Content-Type: application/json
+
+{ "fechaValidez": null }
+
+###
+
+POST {{FreelanceOps.Api_HostAddress}}/api/cotizaciones/1/rechazar
+Content-Type: application/json
+
+{ "motivo": "PRECIO", "nota": "Pidió algo más barato" }
+
+###
+
+POST {{FreelanceOps.Api_HostAddress}}/api/cotizaciones/vencer
+
+###
+
+GET {{FreelanceOps.Api_HostAddress}}/api/reportes/tasa-conversion?anio=2026
+
+###
+
+### Actividades y seguimientos (cambia los Id por los de tu base)
+POST {{FreelanceOps.Api_HostAddress}}/api/actividades
+Content-Type: application/json
+
+{
+  "clienteId": 1,
+  "tipo": "WHATSAPP",
+  "nota": "Pidió un cambio en el logo",
+  "proximaAccionFecha": "2027-01-05",
+  "proximaAccion": "Enviar la nueva versión"
+}
+
+###
+
+GET {{FreelanceOps.Api_HostAddress}}/api/actividades/pendientes?dias=0
+
+###
+
+PUT {{FreelanceOps.Api_HostAddress}}/api/actividades/1/completar
+
+###
+
+GET {{FreelanceOps.Api_HostAddress}}/api/clientes/1/historial?limite=50
 
 ###

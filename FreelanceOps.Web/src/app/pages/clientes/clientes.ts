@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 import { ClientesService } from '../../core/clientes.service';
 import { mensajeDeError } from '../../core/errores';
@@ -8,7 +9,7 @@ import { Cliente, ClienteGuardar, ORIGENES } from '../../core/models';
 
 @Component({
   selector: 'app-clientes',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './clientes.html',
 })
 export class Clientes {

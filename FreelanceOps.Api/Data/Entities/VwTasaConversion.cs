@@ -13,5 +13,11 @@ public partial class VwTasaConversion
 
     public int? Aceptadas { get; set; }
 
+    public int? Rechazadas { get; set; }
+
+    public int? Vencidas { get; set; }
+
+    public int? Abiertas { get; set; }
+
     public decimal? TasaPct { get; set; }
 }

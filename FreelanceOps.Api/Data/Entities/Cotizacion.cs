@@ -23,6 +23,12 @@ public partial class Cotizacion
 
     public DateTime? FechaRespuesta { get; set; }
 
+    public DateTime? FechaEnvio { get; set; }
+
+    public string? MotivoRechazo { get; set; }
+
+    public string? NotaRespuesta { get; set; }
+
     public virtual Cliente Cliente { get; set; } = null!;
 
     public virtual ICollection<CotizacionDetalle> CotizacionDetalles { get; set; } = new List<CotizacionDetalle>();

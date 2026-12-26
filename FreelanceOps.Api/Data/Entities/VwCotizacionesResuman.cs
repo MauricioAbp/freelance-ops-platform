@@ -24,4 +24,10 @@ public partial class VwCotizacionesResuman
     public decimal Descuento { get; set; }
 
     public decimal? Total { get; set; }
+
+    public DateTime? FechaEnvio { get; set; }
+
+    public DateTime? FechaRespuesta { get; set; }
+
+    public string? MotivoRechazo { get; set; }
 }

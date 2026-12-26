@@ -10,6 +10,10 @@
   </div>
 }
 
+@if (aviso()) {
+  <div class="alerta alerta-ok">{{ aviso() }}</div>
+}
+
 @if (formAbierto()) {
   <form class="tarjeta" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
     <h2>Nueva cotización</h2>
@@ -99,6 +103,65 @@
   </form>
 }
 
+@if (enviando(); as c) {
+  <form class="tarjeta" [formGroup]="formEnviar" (ngSubmit)="enviar()" novalidate>
+    <h2>Enviar {{ c.codigo }}</h2>
+    <p class="sub">
+      Márcala como enviada cuando ya se la mandaste a {{ c.cliente }}. Desde aquí cuenta para la tasa de conversión.
+    </p>
+
+    @if (errorEnviar()) {
+      <div class="alerta alerta-error">{{ errorEnviar() }}</div>
+    }
+
+    <div class="rejilla">
+      <div class="campo" [class.invalido]="formEnviar.controls.fechaValidez.invalid && formEnviar.controls.fechaValidez.touched">
+        <label for="fechaValidez">Válida hasta *</label>
+        <input id="fechaValidez" type="date" formControlName="fechaValidez" />
+      </div>
+      <div class="campo" [class.invalido]="formEnviar.controls.seguimientoDias.invalid">
+        <label for="seguimientoDias">Seguimiento en (días)</label>
+        <input id="seguimientoDias" type="number" min="0" max="60" step="1" formControlName="seguimientoDias" />
+        <div class="sub">Te lo recordamos en Inicio. Vacío o 0 = sin recordatorio.</div>
+      </div>
+    </div>
+    <div class="acciones">
+      <button class="btn" type="button" (click)="cerrarEnviar()">Cancelar</button>
+      <button class="btn btn-primario" type="submit" [disabled]="guardando()">Marcar como enviada</button>
+    </div>
+  </form>
+}
+
+@if (rechazando(); as c) {
+  <form class="tarjeta" [formGroup]="formRechazar" (ngSubmit)="rechazar()" novalidate>
+    <h2>Rechazar {{ c.codigo }}</h2>
+    <p class="sub">El motivo queda registrado para saber por qué se pierden ventas.</p>
+
+    @if (errorRechazar()) {
+      <div class="alerta alerta-error">{{ errorRechazar() }}</div>
+    }
+
+    <div class="rejilla">
+      <div class="campo">
+        <label for="motivo">Motivo *</label>
+        <select id="motivo" formControlName="motivo">
+          @for (m of motivos; track m.valor) {
+            <option [value]="m.valor">{{ m.etiqueta }}</option>
+          }
+        </select>
+      </div>
+      <div class="campo" [class.invalido]="formRechazar.controls.nota.invalid && formRechazar.controls.nota.touched">
+        <label for="nota">Nota (opcional)</label>
+        <input id="nota" formControlName="nota" maxlength="300" />
+      </div>
+    </div>
+    <div class="acciones">
+      <button class="btn" type="button" (click)="cerrarRechazar()">Cancelar</button>
+      <button class="btn btn-peligro" type="submit" [disabled]="guardando()">Rechazar cotización</button>
+    </div>
+  </form>
+}
+
 <div class="tarjeta">
   <div class="barra-filtros">
     <label for="filtro" class="sub">Estado</label>
@@ -144,10 +207,21 @@
               </td>
               <td>{{ c.fecha | date: 'dd/MM/yyyy' }}</td>
               <td>{{ c.fechaValidez | date: 'dd/MM/yyyy' }}</td>
-              <td><span [class]="'etiqueta estado-' + c.estado.toLowerCase()">{{ c.estado }}</span></td>
+              <td>
+                <span [class]="'etiqueta estado-' + c.estado.toLowerCase()">{{ c.estado }}</span>
+                @if (c.estado === 'RECHAZADA' && c.motivoRechazo) {
+                  <div class="sub">{{ etiquetaMotivo(c.motivoRechazo) }}</div>
+                }
+              </td>
               <td class="num">{{ c.total | currency: 'PEN' : 'S/ ' }}</td>
               <td class="acciones-fila">
                 <a class="btn btn-chico" [href]="urlPdf(c.id)" target="_blank" rel="noopener">PDF</a>
+                @if (puedeEnviar(c.estado)) {
+                  <button class="btn btn-chico" type="button" (click)="abrirEnviar(c)">Enviar</button>
+                }
+                @if (puedeRechazar(c.estado)) {
+                  <button class="btn btn-chico btn-peligro" type="button" (click)="abrirRechazar(c)">Rechazar</button>
+                }
                 @if (puedeAceptar(c.estado)) {
                   <button class="btn btn-chico btn-primario" type="button" (click)="abrirAceptar(c)">Aceptar</button>
                 }

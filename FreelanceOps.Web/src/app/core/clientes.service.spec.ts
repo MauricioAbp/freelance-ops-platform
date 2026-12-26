@@ -22,6 +22,13 @@ describe('ClientesService', () => {
     req.flush([]);
   });
 
+  it('obtener pide un cliente por id', () => {
+    servicio.obtener(3).subscribe();
+    const req = http.expectOne('/api/clientes/3');
+    expect(req.request.method).toBe('GET');
+    req.flush({});
+  });
+
   it('listar con búsqueda envía ?buscar=', () => {
     servicio.listar('demo').subscribe();
     const req = http.expectOne(r => r.url === '/api/clientes' && r.params.get('buscar') === 'demo');

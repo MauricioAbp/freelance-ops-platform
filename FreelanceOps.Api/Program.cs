@@ -12,6 +12,7 @@ var cs = builder.Configuration.GetConnectionString("FreelanceOps");
 builder.Services.AddDbContext<FreelanceOpsContext>(o => o.UseSqlServer(cs));
 builder.Services.AddSingleton<DbConnectionFactory>();
 builder.Services.AddScoped<ClienteService>();
+builder.Services.AddScoped<ActividadService>();
 builder.Services.AddScoped<CotizacionService>();
 builder.Services.AddScoped<CotizacionPdfService>();
 builder.Services.AddScoped<ProyectoService>();
