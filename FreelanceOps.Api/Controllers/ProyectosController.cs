@@ -47,4 +47,8 @@ public class ProyectosController(ProyectoService service) : ControllerBase
         var r = await service.RegistrarPagoAsync(id, dto);
         return Created($"api/proyectos/{id}/pagos", r);
     }
+
+    [HttpPost("{id:int}/pagos/{pagoId:int}/anular")]
+    public async Task<ActionResult<PagoResultadoDto>> AnularPago(int id, int pagoId, AnularPagoDto dto) =>
+        Ok(await service.AnularPagoAsync(id, pagoId, dto));
 }

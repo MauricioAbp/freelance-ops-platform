@@ -29,11 +29,6 @@ public class CotizacionService(FreelanceOpsContext db, DbConnectionFactory facto
         if (!await db.Clientes.AnyAsync(c => c.Id == dto.ClienteId && c.Activo == true))
             throw new ArgumentException("El cliente no existe.");
 
-        var ids = dto.Items.Where(i => i.ServicioId.HasValue).Select(i => i.ServicioId!.Value).Distinct().ToList();
-        var servicios = await db.Servicios
-            .Where(s => ids.Contains(s.Id) && s.Activo == true)
-            .ToDictionaryAsync(s => s.Id);
-
         var cotizacion = new Cotizacion
         {
             ClienteId = dto.ClienteId,
@@ -41,7 +36,97 @@ public class CotizacionService(FreelanceOpsContext db, DbConnectionFactory facto
             Observaciones = dto.Observaciones
         };
 
-        foreach (var item in dto.Items)
+        foreach (var detalle in await ConstruirDetallesAsync(dto.Items, []))
+            cotizacion.CotizacionDetalles.Add(detalle);
+
+        db.Cotizacions.Add(cotizacion);
+        await db.SaveChangesAsync();
+        return cotizacion.Id;
+    }
+
+    public async Task<CotizacionCompletaDto?> ObtenerAsync(int id)
+    {
+        var c = await db.Cotizacions
+            .AsNoTracking()
+            .Include(x => x.CotizacionDetalles)
+            .SingleOrDefaultAsync(x => x.Id == id);
+
+        if (c is null) return null;
+
+        return new CotizacionCompletaDto(
+            c.Id, c.ClienteId, c.Estado, c.Fecha, c.FechaValidez, c.Descuento, c.Observaciones,
+            c.CotizacionDetalles
+                .OrderBy(d => d.Id)
+                .Select(d => new CotizacionDetalleItemDto(d.ServicioId, d.Descripcion, d.Cantidad, d.PrecioUnitario))
+                .ToList());
+    }
+
+    // Solo borradores: lo que ya se envió al cliente no se reescribe. false = no existe
+    public async Task<bool> EditarAsync(int id, CotizacionEditarDto dto)
+    {
+        var c = await db.Cotizacions
+            .Include(x => x.CotizacionDetalles)
+            .SingleOrDefaultAsync(x => x.Id == id);
+
+        if (c is null) return false;
+        if (c.Estado != "BORRADOR")
+            throw new ArgumentException("Solo se pueden editar cotizaciones en BORRADOR.");
+        if (dto.FechaValidez is { } validez && validez < DateOnly.FromDateTime(DateTime.Today))
+            throw new ArgumentException("La fecha de validez no puede ser pasada.");
+
+        var yaUsados = c.CotizacionDetalles
+            .Where(d => d.ServicioId.HasValue)
+            .Select(d => d.ServicioId!.Value)
+            .ToList();
+        var nuevos = await ConstruirDetallesAsync(dto.Items, yaUsados);
+
+        db.CotizacionDetalles.RemoveRange(c.CotizacionDetalles.ToList());
+        foreach (var detalle in nuevos)
+            c.CotizacionDetalles.Add(detalle);
+
+        c.Descuento = dto.Descuento;
+        c.Observaciones = dto.Observaciones;
+        c.FechaValidez = dto.FechaValidez ?? c.FechaValidez;
+
+        // Fuerza el UPDATE de la cabecera para que se compruebe que sigue en BORRADOR
+        db.Entry(c).Property(x => x.Estado).IsModified = true;
+
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    // Solo borradores. Las actividades ligadas se conservan en el historial del cliente
+    public async Task<bool> EliminarAsync(int id)
+    {
+        var c = await db.Cotizacions
+            .Include(x => x.CotizacionDetalles)
+            .SingleOrDefaultAsync(x => x.Id == id);
+
+        if (c is null) return false;
+        if (c.Estado != "BORRADOR")
+            throw new ArgumentException("Solo se pueden eliminar cotizaciones en BORRADOR.");
+
+        var actividades = await db.Actividades.Where(a => a.CotizacionId == id).ToListAsync();
+        foreach (var a in actividades)
+            a.CotizacionId = null;
+
+        db.CotizacionDetalles.RemoveRange(c.CotizacionDetalles.ToList());
+        db.Cotizacions.Remove(c);
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    // yaUsados: servicios desactivados que la cotización ya tenía y puede conservar
+    private async Task<List<CotizacionDetalle>> ConstruirDetallesAsync(
+        List<CotizacionItemDto> items, List<int> yaUsados)
+    {
+        var ids = items.Where(i => i.ServicioId.HasValue).Select(i => i.ServicioId!.Value).Distinct().ToList();
+        var servicios = await db.Servicios
+            .Where(s => ids.Contains(s.Id) && (s.Activo || yaUsados.Contains(s.Id)))
+            .ToDictionaryAsync(s => s.Id);
+
+        var detalles = new List<CotizacionDetalle>();
+        foreach (var item in items)
         {
             Servicio? s = null;
             if (item.ServicioId.HasValue && !servicios.TryGetValue(item.ServicioId.Value, out s))
@@ -52,7 +137,7 @@ public class CotizacionService(FreelanceOpsContext db, DbConnectionFactory facto
             var precio = item.PrecioUnitario ?? s?.PrecioBase
                 ?? throw new ArgumentException("Los ítems personalizados necesitan precio.");
 
-            cotizacion.CotizacionDetalles.Add(new CotizacionDetalle
+            detalles.Add(new CotizacionDetalle
             {
                 ServicioId = item.ServicioId,
                 Descripcion = descripcion,
@@ -60,10 +145,7 @@ public class CotizacionService(FreelanceOpsContext db, DbConnectionFactory facto
                 PrecioUnitario = precio
             });
         }
-
-        db.Cotizacions.Add(cotizacion);
-        await db.SaveChangesAsync();
-        return cotizacion.Id;
+        return detalles;
     }
 
     // EF Core: recupera la cotización completa para construir el documento PDF.

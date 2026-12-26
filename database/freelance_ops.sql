@@ -87,7 +87,12 @@ CREATE TABLE dbo.Pago (
                 CHECK (Metodo IN ('YAPE','PLIN','TRANSFERENCIA','EFECTIVO','OTRO')),
     Concepto    VARCHAR(10)    NOT NULL CONSTRAINT CK_Pago_Concepto
                 CHECK (Concepto IN ('ADELANTO','PARCIAL','FINAL')),
-    Nota        NVARCHAR(300)  NULL
+    Nota        NVARCHAR(300)  NULL,
+    FechaAnulacion   DATETIME2     NULL,          -- un pago anulado no se borra ni cuenta
+    MotivoAnulacion  NVARCHAR(300) NULL,
+    CONSTRAINT CK_Pago_Anulacion CHECK (
+        (FechaAnulacion IS NULL AND MotivoAnulacion IS NULL)
+        OR (FechaAnulacion IS NOT NULL AND MotivoAnulacion IS NOT NULL))
 );
 
 -- Periodo de mantenimiento gratis y cuota posterior
@@ -191,7 +196,7 @@ SELECT
     p.MontoTotal - ISNULL(pg.Pagado, 0)       AS Saldo
 FROM dbo.Proyecto p
 JOIN dbo.Cliente cl ON cl.Id = p.ClienteId
-OUTER APPLY (SELECT SUM(Monto) AS Pagado FROM dbo.Pago WHERE ProyectoId = p.Id) pg
+OUTER APPLY (SELECT SUM(Monto) AS Pagado FROM dbo.Pago WHERE ProyectoId = p.Id AND FechaAnulacion IS NULL) pg
 WHERE p.Estado <> 'CANCELADO'
   AND p.MontoTotal - ISNULL(pg.Pagado, 0) > 0;
 GO
@@ -204,6 +209,7 @@ SELECT
     COUNT(*)      AS CantidadPagos,
     SUM(Monto)    AS Total
 FROM dbo.Pago
+WHERE FechaAnulacion IS NULL
 GROUP BY YEAR(Fecha), MONTH(Fecha);
 GO
 
@@ -316,9 +322,11 @@ WHERE e.Fecha IS NOT NULL
 
 UNION ALL
 
-SELECT p.ClienteId, CAST(g.Fecha AS DATETIME2), 'PAGO', 'PAGO',
-       N'Pago recibido (' + LOWER(g.Concepto) + N')',
-       CONCAT_WS(N' · ', p.Nombre, g.Metodo, g.Nota),
+SELECT p.ClienteId, CAST(g.Fecha AS DATETIME2), 'PAGO',
+       CASE WHEN g.FechaAnulacion IS NULL THEN 'PAGO' ELSE 'PAGO_ANULADO' END,
+       CASE WHEN g.FechaAnulacion IS NULL THEN N'Pago recibido (' ELSE N'Pago anulado (' END
+           + LOWER(g.Concepto) + N')',
+       CONCAT_WS(N' · ', p.Nombre, g.Metodo, g.Nota, g.MotivoAnulacion),
        g.Monto,
        g.Id
 FROM dbo.Pago g
@@ -527,7 +535,8 @@ BEGIN
         IF @Monto IS NULL OR @Monto <= 0
             THROW 50013, N'El monto debe ser mayor a 0.', 1;
 
-        SELECT @Pagado = ISNULL(SUM(Monto), 0) FROM dbo.Pago WHERE ProyectoId = @ProyectoId;
+        SELECT @Pagado = ISNULL(SUM(Monto), 0) FROM dbo.Pago
+        WHERE ProyectoId = @ProyectoId AND FechaAnulacion IS NULL;
 
         IF @Pagado + @Monto > @MontoTotal
             THROW 50014, N'El pago supera el saldo pendiente del proyecto.', 1;
@@ -541,6 +550,60 @@ BEGIN
                @MontoTotal                        AS MontoTotal,
                @Pagado + @Monto                   AS Pagado,
                @MontoTotal - (@Pagado + @Monto)   AS Saldo;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- Anula un pago registrado por error: se conserva con su motivo, pero deja de contar
+CREATE OR ALTER PROCEDURE dbo.sp_AnularPago
+    @ProyectoId  INT,
+    @PagoId      INT,
+    @Motivo      NVARCHAR(300)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @MontoTotal DECIMAL(10,2), @Pagado DECIMAL(10,2), @Anulado DATETIME2, @Existe BIT = 0;
+
+    SET @Motivo = NULLIF(LTRIM(RTRIM(@Motivo)), N'');
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        -- Mismo bloqueo que sp_RegistrarPago: los pagos de un proyecto se modifican de uno en uno
+        SELECT @MontoTotal = MontoTotal
+        FROM dbo.Proyecto WITH (UPDLOCK, HOLDLOCK)
+        WHERE Id = @ProyectoId;
+
+        SELECT @Existe = 1, @Anulado = FechaAnulacion
+        FROM dbo.Pago
+        WHERE Id = @PagoId AND ProyectoId = @ProyectoId;
+
+        IF @Existe = 0
+            THROW 50051, N'El pago no existe en ese proyecto.', 1;
+        IF @Anulado IS NOT NULL
+            THROW 50052, N'El pago ya está anulado.', 1;
+        IF @Motivo IS NULL
+            THROW 50053, N'Indica el motivo de la anulación.', 1;
+
+        UPDATE dbo.Pago
+        SET FechaAnulacion = SYSDATETIME(), MotivoAnulacion = @Motivo
+        WHERE Id = @PagoId;
+
+        SELECT @Pagado = ISNULL(SUM(Monto), 0) FROM dbo.Pago
+        WHERE ProyectoId = @ProyectoId AND FechaAnulacion IS NULL;
+
+        COMMIT TRANSACTION;
+
+        SELECT @PagoId               AS PagoId,
+               @MontoTotal           AS MontoTotal,
+               @Pagado               AS Pagado,
+               @MontoTotal - @Pagado AS Saldo;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;

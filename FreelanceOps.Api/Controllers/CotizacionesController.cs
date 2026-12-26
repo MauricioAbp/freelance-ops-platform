@@ -22,6 +22,21 @@ public class CotizacionesController(
         return Created($"api/cotizaciones/{id}", new { id });
     }
 
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<CotizacionCompletaDto>> Obtener(int id)
+    {
+        var c = await service.ObtenerAsync(id);
+        return c is null ? NotFound() : Ok(c);
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Editar(int id, CotizacionEditarDto dto) =>
+        await service.EditarAsync(id, dto) ? NoContent() : NotFound();
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Eliminar(int id) =>
+        await service.EliminarAsync(id) ? NoContent() : NotFound();
+
     [HttpPost("{id:int}/aceptar")]
     public async Task<IActionResult> Aceptar(int id, AceptarCotizacionDto dto)
     {

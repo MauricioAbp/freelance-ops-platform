@@ -9,6 +9,8 @@ public record RegistrarPagoDto(
     DateTime? Fecha,
     [MaxLength(300)] string? Nota);
 
+public record AnularPagoDto([Required, MaxLength(300)] string Motivo);
+
 // Lo que devuelve sp_RegistrarPago
 public class PagoResultadoDto
 {
@@ -26,4 +28,6 @@ public class PagoDto
     public string Metodo { get; set; } = "";
     public string Concepto { get; set; } = "";
     public string? Nota { get; set; }
+    public DateTime? FechaAnulacion { get; set; }
+    public string? MotivoAnulacion { get; set; }
 }

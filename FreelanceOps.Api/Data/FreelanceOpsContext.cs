@@ -80,10 +80,12 @@ public partial class FreelanceOpsContext : DbContext
                 .IsUnicode(false)
                 .HasComputedColumnSql("('COT-'+right('00000'+CONVERT([varchar](10),[Id]),(5)))", true);
             entity.Property(e => e.Descuento).HasColumnType("decimal(10, 2)");
+            // Token de concurrencia: si la cotización cambia de estado mientras se edita, no se guarda
             entity.Property(e => e.Estado)
                 .HasMaxLength(10)
                 .IsUnicode(false)
-                .HasDefaultValue("BORRADOR");
+                .HasDefaultValue("BORRADOR")
+                .IsConcurrencyToken();
             entity.Property(e => e.Fecha).HasDefaultValueSql("(CONVERT([date],getdate()))");
             entity.Property(e => e.FechaValidez).HasDefaultValueSql("(dateadd(day,(15),CONVERT([date],getdate())))");
             entity.Property(e => e.MotivoRechazo)
@@ -158,6 +160,7 @@ public partial class FreelanceOpsContext : DbContext
                 .IsUnicode(false);
             entity.Property(e => e.Monto).HasColumnType("decimal(10, 2)");
             entity.Property(e => e.Nota).HasMaxLength(300);
+            entity.Property(e => e.MotivoAnulacion).HasMaxLength(300);
 
             entity.HasOne(d => d.Proyecto).WithMany(p => p.Pagos)
                 .HasForeignKey(d => d.ProyectoId)

@@ -14,6 +14,25 @@ public record CotizacionCrearDto(
     [MaxLength(1000)] string? Observaciones,
     [Required, MinLength(1)] List<CotizacionItemDto> Items);
 
+// El cliente no se cambia: si era otro, se elimina el borrador y se crea uno nuevo
+public record CotizacionEditarDto(
+    [Range(0, 1_000_000)] decimal Descuento,
+    [MaxLength(1000)] string? Observaciones,
+    DateOnly? FechaValidez,
+    [Required, MinLength(1)] List<CotizacionItemDto> Items);
+
+public record CotizacionDetalleItemDto(int? ServicioId, string Descripcion, int Cantidad, decimal PrecioUnitario);
+
+public record CotizacionCompletaDto(
+    int Id,
+    int ClienteId,
+    string Estado,
+    DateOnly Fecha,
+    DateOnly FechaValidez,
+    decimal Descuento,
+    string? Observaciones,
+    List<CotizacionDetalleItemDto> Items);
+
 public record AceptarCotizacionDto(
     [Required, MaxLength(150)] string NombreProyecto,
     DateTime? FechaEntregaEstimada);

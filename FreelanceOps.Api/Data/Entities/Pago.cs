@@ -19,5 +19,9 @@ public partial class Pago
 
     public string? Nota { get; set; }
 
+    public DateTime? FechaAnulacion { get; set; }
+
+    public string? MotivoAnulacion { get; set; }
+
     public virtual Proyecto Proyecto { get; set; } = null!;
 }

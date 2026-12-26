@@ -15,7 +15,7 @@ public class ProyectoService(FreelanceOpsContext db, DbConnectionFactory factory
                p.FechaInicio, p.FechaEntregaEstimada, p.FechaEntrega, p.UrlProduccion
         FROM dbo.Proyecto p
         JOIN dbo.Cliente cl ON cl.Id = p.ClienteId
-        OUTER APPLY (SELECT SUM(Monto) AS Pagado FROM dbo.Pago WHERE ProyectoId = p.Id) pg
+        OUTER APPLY (SELECT SUM(Monto) AS Pagado FROM dbo.Pago WHERE ProyectoId = p.Id AND FechaAnulacion IS NULL) pg
         """;
 
     // Dapper: consulta con JOIN + OUTER APPLY
@@ -84,11 +84,26 @@ public class ProyectoService(FreelanceOpsContext db, DbConnectionFactory factory
             "dbo.sp_RegistrarPago", p, commandType: CommandType.StoredProcedure);
     }
 
+    // Dapper + SP: el pago no se borra, queda anulado y deja de contar en saldos e ingresos
+    public async Task<PagoResultadoDto> AnularPagoAsync(int proyectoId, int pagoId, AnularPagoDto dto)
+    {
+        using var cn = factory.Create();
+        return await cn.QuerySingleAsync<PagoResultadoDto>(
+            "dbo.sp_AnularPago",
+            new { ProyectoId = proyectoId, PagoId = pagoId, dto.Motivo },
+            commandType: CommandType.StoredProcedure);
+    }
+
     public async Task<IEnumerable<PagoDto>> ListarPagosAsync(int proyectoId)
     {
         using var cn = factory.Create();
         return await cn.QueryAsync<PagoDto>(
-            "SELECT Id, Fecha, Monto, Metodo, Concepto, Nota FROM dbo.Pago WHERE ProyectoId = @Id ORDER BY Fecha, Id",
+            """
+            SELECT Id, Fecha, Monto, Metodo, Concepto, Nota, FechaAnulacion, MotivoAnulacion
+            FROM dbo.Pago
+            WHERE ProyectoId = @Id
+            ORDER BY Fecha, Id
+            """,
             new { Id = proyectoId });
     }
 }

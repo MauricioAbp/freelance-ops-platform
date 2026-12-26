@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 namespace FreelanceOps.Api.Middleware;
 
@@ -8,8 +9,13 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception ex, CancellationToken ct)
     {
                 // Errores de negocio: THROW 5xxxx de los SPs y validaciones de los servicios
-        var (status, mensaje) = ex switch
+        // EF envuelve los errores de SQL Server en DbUpdateException: se mira la causa
+        var error = ex is DbUpdateException { InnerException: SqlException interna } ? interna : ex;
+
+        var (status, mensaje) = error switch
         {
+            DbUpdateConcurrencyException          => (StatusCodes.Status409Conflict,
+                "El registro cambió mientras lo editabas. Vuelve a cargarlo."),
             SqlException s when s.Number >= 50000 => (StatusCodes.Status400BadRequest, s.Message),
             // 547: violación de FK o CHECK (ej. ClienteId o ServicioId que no existe)
             SqlException { Number: 547 }          => (StatusCodes.Status400BadRequest,
