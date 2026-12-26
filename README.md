@@ -1,5 +1,7 @@
 # FreelanceOps
 
+[![CI](https://github.com/MauricioAbp/freelance-ops-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/MauricioAbp/freelance-ops-platform/actions/workflows/ci.yml)
+
 Plataforma web para administrar las operaciones de un negocio freelance de desarrollo web y software: clientes, seguimiento comercial, cotizaciones, proyectos, pagos, vencimientos y reportes.
 
 El proyecto nace de una necesidad práctica: centralizar el seguimiento de clientes, propuestas, trabajos y cobros sin depender de hojas de cálculo. Actualmente cuenta con una API REST desarrollada con **ASP.NET Core 10**, una base de datos **SQL Server** y una interfaz web construida con **Angular**.
@@ -503,11 +505,11 @@ npm test
 - [x] Dashboard de inicio.
 - [x] Frontend Angular con pantallas para los módulos principales.
 - [x] Pruebas unitarias y de integración del backend.
+- [x] Integración continua con GitHub Actions (API y web).
 - [x] Servicios HTTP y pruebas de componentes/servicios seleccionados en Angular.
 
 ### Pendiente / siguientes etapas
 
-- [ ] Incorporar integración continua con GitHub Actions.
 - [ ] Programar el vencimiento de cotizaciones como tarea automática.
 - [ ] Ampliar la cobertura de pruebas y realizar pruebas funcionales completas del flujo frontend-backend.
 - [ ] Incorporar gestión de prospectos y oportunidades.
