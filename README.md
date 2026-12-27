@@ -17,11 +17,11 @@ El proyecto nace de una necesidad práctica: centralizar el seguimiento de clien
 | Inicio / Dashboard | Resumen de saldos pendientes, próximos vencimientos, ingresos del año y seguimientos de hoy. |
 | Clientes | Registro, búsqueda, edición, desactivación y ficha de cada cliente. |
 | Actividades e historial | Registro de llamadas, mensajes, correos, reuniones y notas; recordatorios de seguimiento y línea de tiempo por cliente. |
-| Cotizaciones | Creación con servicios del catálogo o ítems personalizados, cálculo de importes, envío, aceptación, rechazo con motivo, vencimiento y generación de PDF. |
+| Cotizaciones | Creación, edición y eliminación de borradores; envío, aceptación, rechazo con motivo, vencimiento y generación de PDF. |
 | Proyectos | Consulta, detalle, actualización de estado y entrega de proyectos. |
-| Pagos | Registro y consulta de pagos asociados a proyectos, con control del saldo pendiente. |
+| Pagos | Registro y consulta de pagos por proyecto, control del saldo y anulación con motivo. |
 | Vencimientos | Registro, actualización, consulta de pendientes y próximos vencimientos; permite marcar renovaciones. |
-| Servicios | Consulta del catálogo de servicios disponible para elaborar cotizaciones. |
+| Servicios | Catálogo para las cotizaciones: crear, editar, desactivar y reactivar. |
 | Reportes | Ingresos por mes, ventas por servicio y tasa de conversión de cotizaciones. |
 
 ## Tecnologías
@@ -125,7 +125,7 @@ erDiagram
 |---|---|
 | `vw_CotizacionesResumen` | Cotizaciones con subtotal, descuento y total. |
 | `vw_SaldosPendientes` | Proyectos con deuda y datos de contacto del cliente. |
-| `vw_IngresosPorMes` | Dinero cobrado agrupado por año y mes. |
+| `vw_IngresosPorMes` | Dinero cobrado por año y mes, sin contar pagos anulados. |
 | `vw_VentasPorServicio` | Servicios más vendidos a partir de cotizaciones aceptadas. |
 | `vw_TasaConversion` | Cotizaciones enviadas, aceptadas, rechazadas, vencidas y abiertas por mes de envío, con la tasa de conversión. |
 | `vw_SeguimientosPendientes` | Próximas acciones sin completar de clientes activos. |
@@ -139,6 +139,7 @@ erDiagram
 | `sp_AceptarCotizacion` | Valida y acepta una cotización, cierra sus seguimientos y crea el proyecto dentro de una transacción. |
 | `sp_RechazarCotizacion` | Rechaza una cotización enviada, guarda el motivo y cierra sus seguimientos. |
 | `sp_RegistrarPago` | Registra un pago y valida que no supere el saldo pendiente. |
+| `sp_AnularPago` | Anula un pago conservándolo con su motivo; deja de contar en saldos e ingresos. |
 | `sp_EntregarProyecto` | Registra la entrega e inicia el mantenimiento gratuito. |
 | `sp_ProximosVencimientos` | Consulta dominios, hosting y mantenimientos próximos a vencer. |
 | `sp_MarcarCotizacionesVencidas` | Marca como vencidas las cotizaciones enviadas cuya validez ya terminó. La pantalla de Cotizaciones lo ejecuta al abrirse. |
@@ -214,9 +215,10 @@ El script crea la base de datos `FreelanceOps`, sus tablas, restricciones, índi
 ```bash
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/001_ciclo_cotizacion.sql
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/002_actividades.sql
+sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/003_anular_pagos.sql
 ```
 
-> No ejecutes la 001 después de la 002: restauraría versiones anteriores de los procedimientos almacenados.
+> No vuelvas a ejecutar una migración anterior después de una posterior: restauraría versiones antiguas de vistas y procedimientos.
 
 ### 3. Configurar la conexión
 
@@ -275,7 +277,12 @@ Es necesario mantener el backend y la base de datos en ejecución mientras se ut
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/servicios` | Lista los servicios disponibles en el catálogo. |
+| GET | `/api/servicios?incluirInactivos=false` | Lista el catálogo de servicios. |
+| GET | `/api/servicios/{id}` | Obtiene un servicio. |
+| POST | `/api/servicios` | Crea un servicio. |
+| PUT | `/api/servicios/{id}` | Actualiza un servicio. |
+| DELETE | `/api/servicios/{id}` | Desactiva un servicio. |
+| POST | `/api/servicios/{id}/activar` | Reactiva un servicio. |
 
 ### Cotizaciones
 
@@ -283,6 +290,9 @@ Es necesario mantener el backend y la base de datos en ejecución mientras se ut
 |---|---|---|
 | GET | `/api/cotizaciones?estado=` | Lista cotizaciones y permite filtrar por estado. |
 | POST | `/api/cotizaciones` | Crea una cotización con sus ítems. |
+| GET | `/api/cotizaciones/{id}` | Obtiene una cotización con sus ítems. |
+| PUT | `/api/cotizaciones/{id}` | Edita un borrador. |
+| DELETE | `/api/cotizaciones/{id}` | Elimina un borrador. |
 | POST | `/api/cotizaciones/{id}/enviar` | Envía un borrador. |
 | POST | `/api/cotizaciones/{id}/aceptar` | Acepta la cotización y crea el proyecto. |
 | POST | `/api/cotizaciones/{id}/rechazar` | Rechaza una cotización enviada. |
@@ -310,6 +320,7 @@ Es necesario mantener el backend y la base de datos en ejecución mientras se ut
 | POST | `/api/proyectos/{id}/entregar` | Registra la entrega e inicia el mantenimiento gratuito. |
 | GET | `/api/proyectos/{id}/pagos` | Lista los pagos del proyecto. |
 | POST | `/api/proyectos/{id}/pagos` | Registra un pago. |
+| POST | `/api/proyectos/{id}/pagos/{pagoId}/anular` | Anula un pago; requiere `motivo`. |
 
 ### Vencimientos
 
@@ -446,7 +457,7 @@ La API utiliza `GlobalExceptionHandler` para centralizar el tratamiento de excep
 | Datos de entrada inválidos | `400 Bad Request` con detalle de validación. |
 | Regla de negocio incumplida | `400 Bad Request` con mensaje controlado. |
 | Violación de clave foránea o restricción CHECK | `400 Bad Request` con mensaje genérico. |
-| Violación de unicidad | `409 Conflict`. |
+| Violación de unicidad o edición simultánea | `409 Conflict`. |
 | Error inesperado | `500 Internal Server Error`, sin exponer detalles internos. |
 
 ---
@@ -499,7 +510,8 @@ npm test
 - [x] Ciclo de cotización: envío, aceptación, rechazo y vencimiento.
 - [x] Actividades, seguimientos e historial por cliente.
 - [x] Generación de cotizaciones PDF.
-- [x] Gestión de proyectos y pagos.
+- [x] Gestión de proyectos y pagos, con anulación de pagos.
+- [x] Edición y eliminación de borradores, y gestión del catálogo de servicios (API).
 - [x] Registro, actualización y consulta de vencimientos.
 - [x] Reportes financieros y comerciales.
 - [x] Dashboard de inicio.
@@ -511,6 +523,7 @@ npm test
 ### Pendiente / siguientes etapas
 
 - [ ] Programar el vencimiento de cotizaciones como tarea automática.
+- [ ] Pantallas web para editar borradores, gestionar servicios y anular pagos.
 - [ ] Ampliar la cobertura de pruebas y realizar pruebas funcionales completas del flujo frontend-backend.
 - [ ] Incorporar gestión de prospectos y oportunidades.
 - [ ] Diseñar e implementar autenticación y registro de usuarios.

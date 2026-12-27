@@ -9,6 +9,8 @@
 @proyectoId = 1
 @vencimientoId = 1
 @actividadId = 1
+@servicioId = 1
+@pagoId = 1
 
 
 ### ================= Clientes =================
@@ -78,7 +80,28 @@ PUT {{host}}/api/actividades/{{actividadId}}/completar
 
 ### ================= Servicios =================
 
-GET {{host}}/api/servicios
+GET {{host}}/api/servicios?incluirInactivos=true
+
+###
+GET {{host}}/api/servicios/{{servicioId}}
+
+###
+POST {{host}}/api/servicios
+Content-Type: application/json
+
+{ "nombre": "Servicio de prueba", "descripcion": null, "tipo": "EXTRA", "precioBase": 50 }
+
+###
+PUT {{host}}/api/servicios/{{servicioId}}
+Content-Type: application/json
+
+{ "nombre": "Landing page", "descripcion": "Página única para promocionar un producto o servicio", "tipo": "SERVICIO", "precioBase": 350 }
+
+### Desactiva
+DELETE {{host}}/api/servicios/{{servicioId}}
+
+###
+POST {{host}}/api/servicios/{{servicioId}}/activar
 
 
 ### ================= Cotizaciones =================
@@ -101,6 +124,23 @@ Content-Type: application/json
 
 ###
 GET {{host}}/api/cotizaciones/{{cotizacionId}}/pdf
+
+###
+GET {{host}}/api/cotizaciones/{{cotizacionId}}
+
+### Solo borradores: reemplaza todos los ítems
+PUT {{host}}/api/cotizaciones/{{cotizacionId}}
+Content-Type: application/json
+
+{
+  "descuento": 0,
+  "observaciones": "Borrador corregido",
+  "fechaValidez": null,
+  "items": [ { "servicioId": 1, "cantidad": 1 } ]
+}
+
+### Solo borradores
+DELETE {{host}}/api/cotizaciones/{{cotizacionId}}
 
 ###
 POST {{host}}/api/cotizaciones/{{cotizacionId}}/enviar
@@ -148,6 +188,12 @@ POST {{host}}/api/proyectos/{{proyectoId}}/pagos
 Content-Type: application/json
 
 { "monto": 100, "metodo": "YAPE", "concepto": "ADELANTO" }
+
+### No se puede deshacer
+POST {{host}}/api/proyectos/{{proyectoId}}/pagos/{{pagoId}}/anular
+Content-Type: application/json
+
+{ "motivo": "Pago registrado por error" }
 
 ### No se puede deshacer desde la API
 POST {{host}}/api/proyectos/{{proyectoId}}/entregar
