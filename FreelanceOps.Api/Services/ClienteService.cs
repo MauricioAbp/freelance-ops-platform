@@ -12,7 +12,8 @@ public class ClienteService(FreelanceOpsContext db)
 
     public async Task<List<ClienteDto>> ListarAsync(string? buscar)
     {
-        var q = db.Clientes.AsNoTracking().Where(c => c.Activo == true);
+        // Los prospectos se listan en /api/prospectos. Obtener por id sí los devuelve (ficha e historial)
+        var q = db.Clientes.AsNoTracking().Where(c => c.Activo == true && c.Etapa == "CLIENTE");
         if (!string.IsNullOrWhiteSpace(buscar))
             q = q.Where(c => c.Nombre.Contains(buscar) || (c.Empresa != null && c.Empresa.Contains(buscar)));
 

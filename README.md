@@ -16,6 +16,7 @@ El proyecto nace de una necesidad práctica: centralizar el seguimiento de clien
 |---|---|
 | Inicio / Dashboard | Resumen de saldos pendientes, próximos vencimientos, ingresos del año y seguimientos de hoy. |
 | Clientes | Registro, búsqueda, edición, desactivación y ficha de cada cliente. |
+| Prospectos | Registro, etapas, descarte con motivo y conversión en cliente; se les puede cotizar antes de convertirlos (API). |
 | Actividades e historial | Registro de llamadas, mensajes, correos, reuniones y notas; recordatorios de seguimiento y línea de tiempo por cliente. |
 | Cotizaciones | Creación, edición y eliminación de borradores; envío, aceptación, rechazo con motivo, vencimiento y generación de PDF. |
 | Proyectos | Consulta, detalle, actualización de estado y entrega de proyectos. |
@@ -136,7 +137,7 @@ erDiagram
 | Procedimiento | Descripción |
 |---|---|
 | `sp_EnviarCotizacion` | Pasa un borrador a enviada y, opcionalmente, programa un seguimiento. |
-| `sp_AceptarCotizacion` | Valida y acepta una cotización, cierra sus seguimientos y crea el proyecto dentro de una transacción. |
+| `sp_AceptarCotizacion` | Acepta una cotización, cierra sus seguimientos, convierte al prospecto en cliente y crea el proyecto en una transacción. |
 | `sp_RechazarCotizacion` | Rechaza una cotización enviada, guarda el motivo y cierra sus seguimientos. |
 | `sp_RegistrarPago` | Registra un pago y valida que no supere el saldo pendiente. |
 | `sp_AnularPago` | Anula un pago conservándolo con su motivo; deja de contar en saldos e ingresos. |
@@ -216,6 +217,7 @@ El script crea la base de datos `FreelanceOps`, sus tablas, restricciones, índi
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/001_ciclo_cotizacion.sql
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/002_actividades.sql
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/003_anular_pagos.sql
+sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/004_prospectos.sql
 ```
 
 > No vuelvas a ejecutar una migración anterior después de una posterior: restauraría versiones antiguas de vistas y procedimientos.
@@ -298,6 +300,20 @@ Es necesario mantener el backend y la base de datos en ejecución mientras se ut
 | POST | `/api/cotizaciones/{id}/rechazar` | Rechaza una cotización enviada. |
 | POST | `/api/cotizaciones/vencer` | Marca como vencidas las enviadas fuera de fecha. |
 | GET | `/api/cotizaciones/{id}/pdf` | Genera y descarga la cotización en PDF. |
+
+### Prospectos
+
+Un prospecto es un registro de `Cliente` cuya etapa todavía no es `CLIENTE`: `NUEVO`, `CONTACTADO`, `INTERESADO` o `DESCARTADO`. Se convierte al aceptar una cotización o manualmente.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/prospectos?etapa=&buscar=` | Lista los prospectos abiertos; `etapa=DESCARTADO` muestra los descartados. |
+| GET | `/api/prospectos/{id}` | Obtiene un prospecto. |
+| POST | `/api/prospectos` | Registra un prospecto. |
+| PUT | `/api/prospectos/{id}` | Actualiza sus datos. |
+| PATCH | `/api/prospectos/{id}/etapa` | Cambia la etapa o reactiva un descartado. |
+| POST | `/api/prospectos/{id}/convertir` | Lo convierte en cliente. |
+| POST | `/api/prospectos/{id}/descartar` | Lo descarta; requiere `motivo`. |
 
 ### Actividades e historial
 
@@ -506,6 +522,7 @@ npm test
 - [x] API REST con ASP.NET Core 10.
 - [x] Base de datos SQL Server con tablas, vistas y procedimientos almacenados.
 - [x] Gestión de clientes.
+- [x] Gestión de prospectos (API).
 - [x] Catálogo de servicios.
 - [x] Ciclo de cotización: envío, aceptación, rechazo y vencimiento.
 - [x] Actividades, seguimientos e historial por cliente.
@@ -525,7 +542,7 @@ npm test
 - [ ] Programar el vencimiento de cotizaciones como tarea automática.
 - [ ] Pantallas web para editar borradores, gestionar servicios y anular pagos.
 - [ ] Ampliar la cobertura de pruebas y realizar pruebas funcionales completas del flujo frontend-backend.
-- [ ] Incorporar gestión de prospectos y oportunidades.
+- [ ] Pantallas web de prospectos y oportunidades.
 - [ ] Diseñar e implementar autenticación y registro de usuarios.
 - [ ] Aislar los datos por usuario o espacio de trabajo (multi-tenancy).
 - [ ] Integrar Resend para correos de confirmación y notificaciones transaccionales.

@@ -19,6 +19,7 @@ builder.Services.AddScoped<ProyectoService>();
 builder.Services.AddScoped<VencimientoService>();
 builder.Services.AddScoped<ReporteService>();
 builder.Services.AddScoped<ServicioService>();
+builder.Services.AddScoped<ProspectoService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 

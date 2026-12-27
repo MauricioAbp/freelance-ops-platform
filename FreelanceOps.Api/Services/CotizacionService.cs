@@ -26,8 +26,15 @@ public class CotizacionService(FreelanceOpsContext db, DbConnectionFactory facto
     // EF Core: cabecera + detalle en una sola transacción
     public async Task<int> CrearAsync(CotizacionCrearDto dto)
     {
-        if (!await db.Clientes.AnyAsync(c => c.Id == dto.ClienteId && c.Activo == true))
+        // Se puede cotizar a clientes y a prospectos, pero no a descartados
+        var etapa = await db.Clientes
+            .Where(c => c.Id == dto.ClienteId && c.Activo == true)
+            .Select(c => c.Etapa)
+            .FirstOrDefaultAsync();
+        if (etapa is null)
             throw new ArgumentException("El cliente no existe.");
+        if (etapa == "DESCARTADO")
+            throw new ArgumentException("El prospecto está descartado. Reactívalo antes de cotizar.");
 
         var cotizacion = new Cotizacion
         {

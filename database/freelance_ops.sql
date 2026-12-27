@@ -33,7 +33,18 @@ CREATE TABLE dbo.Cliente (
                    CHECK (Origen IN ('REFERIDO','FLYER','REDES','PORTAFOLIO','OTRO')),
     Notas          NVARCHAR(500)  NULL,
     FechaRegistro  DATETIME2      NOT NULL DEFAULT SYSDATETIME(),
-    Activo         BIT            NOT NULL DEFAULT 1
+    Activo         BIT            NOT NULL DEFAULT 1,
+    -- Un prospecto es un cliente que todavía no ha aceptado ninguna cotización
+    Etapa                VARCHAR(12)    NOT NULL CONSTRAINT DF_Cliente_Etapa DEFAULT 'CLIENTE'
+                         CONSTRAINT CK_Cliente_Etapa
+                         CHECK (Etapa IN ('NUEVO','CONTACTADO','INTERESADO','CLIENTE','DESCARTADO')),
+    ServicioInteresId    INT            NULL CONSTRAINT FK_Cliente_ServicioInteres REFERENCES dbo.Servicio(Id),
+    PresupuestoEstimado  DECIMAL(10,2)  NULL CONSTRAINT CK_Cliente_Presupuesto CHECK (PresupuestoEstimado >= 0),
+    MotivoDescarte       NVARCHAR(300)  NULL,
+    FechaConversion      DATETIME2      NULL,      -- solo para quien fue prospecto antes de ser cliente
+    CONSTRAINT CK_Cliente_Descarte CHECK (
+        (Etapa = 'DESCARTADO' AND MotivoDescarte IS NOT NULL)
+        OR (Etapa <> 'DESCARTADO' AND MotivoDescarte IS NULL))
 );
 
 CREATE TABLE dbo.Cotizacion (
@@ -384,6 +395,11 @@ BEGIN
         UPDATE dbo.Actividad
         SET Completada = 1
         WHERE CotizacionId = @CotizacionId AND Completada = 0 AND ProximaAccionFecha IS NOT NULL;
+
+        -- Si era un prospecto, al aceptar pasa a ser cliente
+        UPDATE dbo.Cliente
+        SET Etapa = 'CLIENTE', FechaConversion = SYSDATETIME(), MotivoDescarte = NULL
+        WHERE Id = @ClienteId AND Etapa <> 'CLIENTE';
 
         INSERT INTO dbo.Proyecto (CotizacionId, ClienteId, Nombre, MontoTotal, FechaEntregaEstimada)
         VALUES (@CotizacionId, @ClienteId, @NombreProyecto, @Total, @FechaEntregaEstimada);

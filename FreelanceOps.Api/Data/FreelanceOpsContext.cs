@@ -60,6 +60,15 @@ public partial class FreelanceOpsContext : DbContext
                 .HasMaxLength(20)
                 .IsUnicode(false);
             entity.Property(e => e.Rubro).HasMaxLength(80);
+            // Token de concurrencia: evita pisar una conversión hecha mientras se editaba
+            entity.Property(e => e.Etapa)
+                .HasMaxLength(12)
+                .IsUnicode(false)
+                .HasDefaultValue("CLIENTE")
+                .IsConcurrencyToken();
+            entity.Property(e => e.PresupuestoEstimado).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.MotivoDescarte).HasMaxLength(300);
+            entity.HasOne<Servicio>().WithMany().HasForeignKey(e => e.ServicioInteresId);
             entity.Property(e => e.Telefono)
                 .HasMaxLength(15)
                 .IsUnicode(false);

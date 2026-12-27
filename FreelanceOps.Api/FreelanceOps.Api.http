@@ -11,6 +11,7 @@
 @actividadId = 1
 @servicioId = 1
 @pagoId = 1
+@prospectoId = 1
 
 
 ### ================= Clientes =================
@@ -53,6 +54,47 @@ DELETE {{host}}/api/clientes/{{clienteId}}
 
 ###
 GET {{host}}/api/clientes/{{clienteId}}/historial?limite=50
+
+
+### ================= Prospectos =================
+
+GET {{host}}/api/prospectos
+
+###
+GET {{host}}/api/prospectos/{{prospectoId}}
+
+###
+POST {{host}}/api/prospectos
+Content-Type: application/json
+
+{
+  "nombre": "Prospecto Demo",
+  "telefono": "999999999",
+  "origen": "REDES",
+  "servicioInteresId": 1,
+  "presupuestoEstimado": 800
+}
+
+###
+PUT {{host}}/api/prospectos/{{prospectoId}}
+Content-Type: application/json
+
+{ "nombre": "Prospecto Demo", "telefono": "999999999", "presupuestoEstimado": 900 }
+
+###
+PATCH {{host}}/api/prospectos/{{prospectoId}}/etapa
+Content-Type: application/json
+
+{ "etapa": "CONTACTADO" }
+
+###
+POST {{host}}/api/prospectos/{{prospectoId}}/convertir
+
+###
+POST {{host}}/api/prospectos/{{prospectoId}}/descartar
+Content-Type: application/json
+
+{ "motivo": "Sin presupuesto" }
 
 
 ### ================= Actividades =================
