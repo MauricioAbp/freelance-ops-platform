@@ -290,3 +290,18 @@ GET {{host}}/api/reportes/ventas-por-servicio
 
 ###
 GET {{host}}/api/reportes/tasa-conversion
+
+###
+GET {{host}}/api/reportes/embudo-prospectos?desde=2026-01-01&hasta=2026-12-31
+
+###
+GET {{host}}/api/reportes/rendimiento-origen?desde=2026-01-01&hasta=2026-12-31
+
+###
+GET {{host}}/api/reportes/motivos-perdida?desde=2026-01-01&hasta=2026-12-31
+
+###
+GET {{host}}/api/reportes/tiempos?desde=2026-01-01&hasta=2026-12-31
+
+###
+GET {{host}}/api/reportes/resumen?desde=2026-01-01&hasta=2026-12-31

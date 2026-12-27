@@ -23,7 +23,7 @@ El proyecto nace de una necesidad práctica: centralizar el seguimiento de clien
 | Pagos | Registro y consulta de pagos por proyecto, control del saldo y anulación con motivo. |
 | Vencimientos | Registro, actualización, consulta de pendientes y próximos vencimientos; permite marcar renovaciones. |
 | Servicios | Catálogo para las cotizaciones: crear, editar, desactivar y reactivar. |
-| Reportes | Ingresos por mes, ventas por servicio y tasa de conversión de cotizaciones. |
+| Reportes | Ingresos, ventas, conversión, embudo de prospectos, rendimiento por origen, motivos de pérdida, tiempos y resumen por periodo. |
 
 ## Tecnologías
 
@@ -84,7 +84,7 @@ FreelanceOps/
 | Actividades | Registro y marcado como completadas | Seguimientos pendientes e historial sobre vistas |
 | Proyectos | Actualización de estado | Consultas, saldos, entrega y registro de pagos |
 | Vencimientos | Registro y actualización | Consulta de próximos vencimientos |
-| Reportes | — | Consultas sobre vistas SQL |
+| Reportes | — | Consultas sobre vistas y procedimientos almacenados |
 
 Criterio general: **EF Core** se utiliza para operaciones sobre entidades y **Dapper** cuando la consulta está definida directamente en SQL, como vistas, agregaciones y procedimientos almacenados.
 
@@ -137,6 +137,7 @@ erDiagram
 | Procedimiento | Descripción |
 |---|---|
 | `sp_EnviarCotizacion` | Pasa un borrador a enviada y, opcionalmente, programa un seguimiento. |
+| `sp_Reporte*` | Cinco reportes por periodo: embudo, origen, motivos de pérdida, tiempos y resumen. |
 | `sp_AceptarCotizacion` | Acepta una cotización, cierra sus seguimientos, convierte al prospecto en cliente y crea el proyecto en una transacción. |
 | `sp_RechazarCotizacion` | Rechaza una cotización enviada, guarda el motivo y cierra sus seguimientos. |
 | `sp_RegistrarPago` | Registra un pago y valida que no supere el saldo pendiente. |
@@ -144,6 +145,10 @@ erDiagram
 | `sp_EntregarProyecto` | Registra la entrega e inicia el mantenimiento gratuito. |
 | `sp_ProximosVencimientos` | Consulta dominios, hosting y mantenimientos próximos a vencer. |
 | `sp_MarcarCotizacionesVencidas` | Marca como vencidas las cotizaciones enviadas cuya validez ya terminó. La pantalla de Cotizaciones lo ejecuta al abrirse. |
+
+### Historial de etapas
+
+La tabla `EtapaHistorial` guarda cada cambio de etapa de clientes y prospectos. La llena el trigger `trg_Cliente_Etapa`, así que registra los cambios hechos desde la API y desde los procedimientos.
 
 ### Concurrencia y transacciones
 
@@ -218,6 +223,7 @@ sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/0
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/002_actividades.sql
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/003_anular_pagos.sql
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/004_prospectos.sql
+sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/005_historial_y_reportes.sql
 ```
 
 > No vuelvas a ejecutar una migración anterior después de una posterior: restauraría versiones antiguas de vistas y procedimientos.
@@ -355,6 +361,11 @@ Un prospecto es un registro de `Cliente` cuya etapa todavía no es `CLIENTE`: `N
 | GET | `/api/reportes/ingresos-por-mes?anio=` | Consulta ingresos cobrados por mes. |
 | GET | `/api/reportes/ventas-por-servicio` | Consulta ventas agrupadas por servicio. |
 | GET | `/api/reportes/tasa-conversion?anio=` | Consulta la tasa de conversión de cotizaciones. |
+| GET | `/api/reportes/embudo-prospectos?desde=&hasta=` | Prospectos por etapa, porcentaje que llegó a cada una y días promedio. |
+| GET | `/api/reportes/rendimiento-origen?desde=&hasta=` | Clientes y dinero por canal de origen. |
+| GET | `/api/reportes/motivos-perdida?desde=&hasta=` | Cotizaciones rechazadas y vencidas por motivo. |
+| GET | `/api/reportes/tiempos?desde=&hasta=` | Días de respuesta, entrega y conversión. |
+| GET | `/api/reportes/resumen?desde=&hasta=` | Cotizado, aceptado, cobrado, por cobrar y prospectos. |
 
 ---
 
@@ -531,6 +542,7 @@ npm test
 - [x] Edición y eliminación de borradores, y gestión del catálogo de servicios (API).
 - [x] Registro, actualización y consulta de vencimientos.
 - [x] Reportes financieros y comerciales.
+- [x] Historial de etapas y reportes por periodo (API).
 - [x] Dashboard de inicio.
 - [x] Frontend Angular con pantallas para los módulos principales.
 - [x] Pruebas unitarias y de integración del backend.

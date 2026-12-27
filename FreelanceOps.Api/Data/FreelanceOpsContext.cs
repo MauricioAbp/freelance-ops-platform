@@ -46,7 +46,8 @@ public partial class FreelanceOpsContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("PK__Cliente__3214EC074875F6B4");
 
-            entity.ToTable("Cliente");
+            // EF necesita saber que hay un trigger: sin esto SaveChanges falla en SQL Server
+            entity.ToTable("Cliente", t => t.HasTrigger("trg_Cliente_Etapa"));
 
             entity.Property(e => e.Activo).HasDefaultValue(true);
             entity.Property(e => e.Email)

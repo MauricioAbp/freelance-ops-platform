@@ -61,7 +61,8 @@ public static class Bd
     {
         using var cn = Conectar();
         return await cn.ExecuteScalarAsync<int>(
-            "INSERT dbo.Cliente (Nombre) OUTPUT inserted.Id VALUES (@n)",
+            // Con un trigger en la tabla no se puede usar OUTPUT sin INTO
+            "INSERT dbo.Cliente (Nombre) VALUES (@n); SELECT CAST(SCOPE_IDENTITY() AS INT);",
             new { n = "Cliente " + Guid.NewGuid().ToString("N")[..8] });
     }
 
