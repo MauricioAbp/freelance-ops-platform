@@ -4,6 +4,17 @@
 # Cambia los Id de abajo por los de tus datos.
 
 @host = http://localhost:5004
+@token = {{login.response.body.token}}
+
+### Primero: iniciar sesión. Crea junto a este archivo un .env (no se sube) con:
+### FREELANCEOPS_USUARIO=tu_usuario
+### FREELANCEOPS_PASSWORD=tu_contraseña
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "usuario": "{{$dotenv FREELANCEOPS_USUARIO}}", "password": "{{$dotenv FREELANCEOPS_PASSWORD}}" }
+
 @clienteId = 1
 @cotizacionId = 1
 @proyectoId = 1
@@ -17,12 +28,15 @@
 ### ================= Clientes =================
 
 GET {{host}}/api/clientes?buscar=
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/clientes/{{clienteId}}
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/clientes
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -37,6 +51,7 @@ Content-Type: application/json
 
 ###
 PUT {{host}}/api/clientes/{{clienteId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -51,20 +66,25 @@ Content-Type: application/json
 
 ### Desactiva el cliente (borrado lógico)
 DELETE {{host}}/api/clientes/{{clienteId}}
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/clientes/{{clienteId}}/historial?limite=50
+Authorization: Bearer {{token}}
 
 
 ### ================= Prospectos =================
 
 GET {{host}}/api/prospectos
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/prospectos/{{prospectoId}}
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/prospectos
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -77,21 +97,25 @@ Content-Type: application/json
 
 ###
 PUT {{host}}/api/prospectos/{{prospectoId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "nombre": "Prospecto Demo", "telefono": "999999999", "presupuestoEstimado": 900 }
 
 ###
 PATCH {{host}}/api/prospectos/{{prospectoId}}/etapa
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "etapa": "CONTACTADO" }
 
 ###
 POST {{host}}/api/prospectos/{{prospectoId}}/convertir
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/prospectos/{{prospectoId}}/descartar
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "motivo": "Sin presupuesto" }
@@ -100,12 +124,15 @@ Content-Type: application/json
 ### ================= Actividades =================
 
 GET {{host}}/api/actividades/pendientes?dias=7
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/actividades/{{actividadId}}
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/actividades
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -118,40 +145,49 @@ Content-Type: application/json
 
 ###
 PUT {{host}}/api/actividades/{{actividadId}}/completar
+Authorization: Bearer {{token}}
 
 
 ### ================= Servicios =================
 
 GET {{host}}/api/servicios?incluirInactivos=true
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/servicios/{{servicioId}}
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/servicios
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "nombre": "Servicio de prueba", "descripcion": null, "tipo": "EXTRA", "precioBase": 50 }
 
 ###
 PUT {{host}}/api/servicios/{{servicioId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "nombre": "Landing page", "descripcion": "Página única para promocionar un producto o servicio", "tipo": "SERVICIO", "precioBase": 350 }
 
 ### Desactiva
 DELETE {{host}}/api/servicios/{{servicioId}}
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/servicios/{{servicioId}}/activar
+Authorization: Bearer {{token}}
 
 
 ### ================= Cotizaciones =================
 
 GET {{host}}/api/cotizaciones
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/cotizaciones
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -166,12 +202,15 @@ Content-Type: application/json
 
 ###
 GET {{host}}/api/cotizaciones/{{cotizacionId}}/pdf
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/cotizaciones/{{cotizacionId}}
+Authorization: Bearer {{token}}
 
 ### Solo borradores: reemplaza todos los ítems
 PUT {{host}}/api/cotizaciones/{{cotizacionId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -183,62 +222,75 @@ Content-Type: application/json
 
 ### Solo borradores
 DELETE {{host}}/api/cotizaciones/{{cotizacionId}}
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/cotizaciones/{{cotizacionId}}/enviar
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "fechaValidez": null, "seguimientoDias": 3 }
 
 ###
 POST {{host}}/api/cotizaciones/{{cotizacionId}}/aceptar
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "nombreProyecto": "Web Empresa Demo", "fechaEntregaEstimada": "{{$localDatetime 'YYYY-MM-DD' 30 d}}" }
 
 ###
 POST {{host}}/api/cotizaciones/{{cotizacionId}}/rechazar
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "motivo": "PRECIO", "nota": "Pidió algo más económico" }
 
 ###
 POST {{host}}/api/cotizaciones/vencer
+Authorization: Bearer {{token}}
 
 
 ### ================= Proyectos y pagos =================
 
 GET {{host}}/api/proyectos
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/proyectos/{{proyectoId}}
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/proyectos/saldos-pendientes
+Authorization: Bearer {{token}}
 
 ###
 PATCH {{host}}/api/proyectos/{{proyectoId}}/estado
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "estado": "EN_DESARROLLO" }
 
 ###
 GET {{host}}/api/proyectos/{{proyectoId}}/pagos
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/proyectos/{{proyectoId}}/pagos
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "monto": 100, "metodo": "YAPE", "concepto": "ADELANTO" }
 
 ### No se puede deshacer
 POST {{host}}/api/proyectos/{{proyectoId}}/pagos/{{pagoId}}/anular
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "motivo": "Pago registrado por error" }
 
 ### No se puede deshacer desde la API
 POST {{host}}/api/proyectos/{{proyectoId}}/entregar
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "urlProduccion": "https://example.com", "mesesGratis": 6, "cuotaMensual": null }
@@ -247,15 +299,19 @@ Content-Type: application/json
 ### ================= Vencimientos =================
 
 GET {{host}}/api/vencimientos
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/vencimientos/proximos?dias=30
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/vencimientos/{{vencimientoId}}
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/vencimientos
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -269,6 +325,7 @@ Content-Type: application/json
 
 ###
 PUT {{host}}/api/vencimientos/{{vencimientoId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -284,24 +341,32 @@ Content-Type: application/json
 ### ================= Reportes =================
 
 GET {{host}}/api/reportes/ingresos-por-mes
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/reportes/ventas-por-servicio
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/reportes/tasa-conversion
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/reportes/embudo-prospectos?desde=2026-01-01&hasta=2026-12-31
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/reportes/rendimiento-origen?desde=2026-01-01&hasta=2026-12-31
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/reportes/motivos-perdida?desde=2026-01-01&hasta=2026-12-31
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/reportes/tiempos?desde=2026-01-01&hasta=2026-12-31
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/reportes/resumen?desde=2026-01-01&hasta=2026-12-31
+Authorization: Bearer {{token}}

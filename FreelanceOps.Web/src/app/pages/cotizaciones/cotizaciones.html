@@ -215,7 +215,7 @@
               </td>
               <td class="num">{{ c.total | currency: 'PEN' : 'S/ ' }}</td>
               <td class="acciones-fila">
-                <a class="btn btn-chico" [href]="urlPdf(c.id)" target="_blank" rel="noopener">PDF</a>
+                <button class="btn btn-chico" type="button" (click)="descargarPdf(c.id, c.codigo)">PDF</button>
                 @if (puedeEnviar(c.estado)) {
                   <button class="btn btn-chico" type="button" (click)="abrirEnviar(c)">Enviar</button>
                 }

@@ -1,12 +1,17 @@
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
 
 describe('App', () => {
   beforeEach(async () => {
+    localStorage.setItem(
+      'freelanceops.sesion',
+      JSON.stringify({ token: 'abc', usuario: 'demo', expira: new Date(Date.now() + 60_000).toISOString() }),
+    );
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideHttpClient()],
     }).compileComponents();
   });
 

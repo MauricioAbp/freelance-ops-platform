@@ -59,6 +59,14 @@ CREATE TABLE dbo.EtapaHistorial (
 );
 CREATE INDEX IX_EtapaHistorial_Cliente ON dbo.EtapaHistorial(ClienteId, Fecha);
 
+-- Acceso a la API. La contraseña se guarda como hash, nunca en texto
+CREATE TABLE dbo.Usuario (
+    Id             INT IDENTITY(1,1) PRIMARY KEY,
+    NombreUsuario  NVARCHAR(50)   NOT NULL CONSTRAINT UQ_Usuario_Nombre UNIQUE,
+    PasswordHash   VARCHAR(200)   NOT NULL,
+    FechaCreacion  DATETIME2      NOT NULL CONSTRAINT DF_Usuario_Fecha DEFAULT SYSDATETIME()
+);
+
 CREATE TABLE dbo.Cotizacion (
     Id              INT IDENTITY(1,1) PRIMARY KEY,
     Codigo          AS ('COT-' + RIGHT('00000' + CAST(Id AS VARCHAR(10)), 5)) PERSISTED,

@@ -46,4 +46,8 @@ export class CotizacionesService {
   urlPdf(id: number): string {
     return `${this.url}/${id}/pdf`;
   }
+
+  pdf(id: number): Observable<Blob> {
+    return this.http.get(this.urlPdf(id), { responseType: 'blob' });
+  }
 }

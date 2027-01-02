@@ -224,6 +224,7 @@ sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/0
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/003_anular_pagos.sql
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/004_prospectos.sql
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/005_historial_y_reportes.sql
+sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/006_usuarios.sql
 ```
 
 > No vuelvas a ejecutar una migración anterior después de una posterior: restauraría versiones antiguas de vistas y procedimientos.
@@ -239,6 +240,17 @@ ConnectionStrings__FreelanceOps
 ```
 
 No publiques contraseñas ni credenciales reales en el repositorio.
+
+### Autenticación
+
+Configura la clave de firma de los tokens y crea tu usuario. Ninguno de los dos se guarda en el repositorio.
+
+```bash
+dotnet user-secrets set "Jwt:Key" "$(openssl rand -base64 48)" --project FreelanceOps.Api
+dotnet run --project FreelanceOps.Api -- crear-usuario tu_usuario
+```
+
+El mismo comando cambia la contraseña de un usuario existente. Todos los endpoints exigen el token, excepto `POST /api/auth/login`, que admite 5 intentos por minuto. En Swagger, usa el botón **Authorize** con el token devuelto por el login.
 
 ### 4. Ejecutar el backend
 
@@ -555,7 +567,7 @@ npm test
 - [ ] Pantallas web para editar borradores, gestionar servicios y anular pagos.
 - [ ] Ampliar la cobertura de pruebas y realizar pruebas funcionales completas del flujo frontend-backend.
 - [ ] Pantallas web de prospectos y oportunidades.
-- [ ] Diseñar e implementar autenticación y registro de usuarios.
+- [x] Autenticación con JWT para un usuario (API y web).
 - [ ] Aislar los datos por usuario o espacio de trabajo (multi-tenancy).
 - [ ] Integrar Resend para correos de confirmación y notificaciones transaccionales.
 - [ ] Desplegar frontend, API y base de datos en la nube y configurar un dominio propio.

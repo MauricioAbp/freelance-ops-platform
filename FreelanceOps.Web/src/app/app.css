@@ -42,3 +42,5 @@ nav a.activo { background: var(--primario); color: #fff; }
   nav { flex-direction: row; flex-wrap: wrap; }
   .contenido { padding: 1rem; }
 }
+
+.salir { margin-top: 1.5rem; width: 100%; }

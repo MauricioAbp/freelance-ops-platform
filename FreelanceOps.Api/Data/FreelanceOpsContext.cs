@@ -30,6 +30,8 @@ public partial class FreelanceOpsContext : DbContext
 
     public virtual DbSet<Vencimiento> Vencimientos { get; set; }
 
+    public virtual DbSet<Usuario> Usuarios { get; set; }
+
     public virtual DbSet<VwCotizacionesResuman> VwCotizacionesResumen { get; set; }
 
     public virtual DbSet<VwIngresosPorMe> VwIngresosPorMes { get; set; }
@@ -247,6 +249,15 @@ public partial class FreelanceOpsContext : DbContext
                 .HasForeignKey(d => d.ProyectoId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__Vencimien__Proye__6754599E");
+        });
+
+        modelBuilder.Entity<Usuario>(entity =>
+        {
+            entity.ToTable("Usuario");
+            entity.HasIndex(e => e.NombreUsuario, "UQ_Usuario_Nombre").IsUnique();
+            entity.Property(e => e.NombreUsuario).HasMaxLength(50);
+            entity.Property(e => e.PasswordHash).HasMaxLength(200).IsUnicode(false);
+            entity.Property(e => e.FechaCreacion).HasDefaultValueSql("(sysdatetime())");
         });
 
         modelBuilder.Entity<Actividad>(entity =>

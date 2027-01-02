@@ -109,8 +109,18 @@ export class Cotizaciones {
     this.cargar();
   }
 
-  protected urlPdf(id: number) {
-    return this.api.urlPdf(id);
+  protected descargarPdf(id: number, codigo: string) {
+    this.api.pdf(id).subscribe({
+      next: archivo => {
+        const url = URL.createObjectURL(archivo);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = `cotizacion-${codigo}.pdf`;
+        enlace.click();
+        URL.revokeObjectURL(url);
+      },
+      error: e => this.error.set(mensajeDeError(e)),
+    });
   }
 
   // ---------- Nueva cotización ----------

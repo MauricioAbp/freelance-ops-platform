@@ -1,0 +1,22 @@
+<form class="tarjeta" style="max-width: 360px; margin: 4rem auto" [formGroup]="form" (ngSubmit)="entrar()">
+  <h1>FreelanceOps</h1>
+
+  @if (error()) {
+    <div class="alerta alerta-error">{{ error() }}</div>
+  }
+
+  <div class="campo">
+    <label for="usuario">Usuario</label>
+    <input id="usuario" formControlName="usuario" autocomplete="username" />
+  </div>
+  <div class="campo">
+    <label for="password">Contraseña</label>
+    <input id="password" type="password" formControlName="password" autocomplete="current-password" />
+  </div>
+
+  <div class="acciones">
+    <button class="btn btn-primario" type="submit" [disabled]="enviando()">
+      {{ enviando() ? 'Entrando…' : 'Entrar' }}
+    </button>
+  </div>
+</form>
