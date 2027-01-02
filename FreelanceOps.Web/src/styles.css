@@ -171,3 +171,7 @@ h2 { font-size: 1.1rem; margin: 0 0 1rem; }
 .linea-tiempo .punto-cotizacion { background: #b45309; }
 .linea-tiempo .punto-proyecto { background: #6d28d9; }
 .linea-tiempo .punto-pago { background: #15803d; }
+
+/* Campo con círculo de ayuda */
+.caja { position: relative; min-width: 0; }
+.resumen-proyecto .caja { justify-self: start; padding-right: 1.5rem; }

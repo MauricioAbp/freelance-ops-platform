@@ -392,8 +392,8 @@ BEGIN
 
         IF @Estado IS NULL
             THROW 50001, N'La cotización no existe.', 1;
-        IF @Estado NOT IN ('BORRADOR','ENVIADA')
-            THROW 50002, N'Solo se pueden aceptar cotizaciones en BORRADOR o ENVIADA.', 1;
+        IF @Estado <> 'ENVIADA'
+            THROW 50002, N'Solo se pueden aceptar cotizaciones ENVIADAS. Primero márcala como enviada.', 1;
         IF @FechaValidez < CAST(GETDATE() AS DATE)
             THROW 50003, N'La cotización está vencida. Actualiza la fecha de validez.', 1;
 
@@ -407,8 +407,7 @@ BEGIN
             THROW 50005, N'El total de la cotización debe ser mayor a 0.', 1;
 
         UPDATE dbo.Cotizacion
-        SET Estado = 'ACEPTADA', FechaRespuesta = SYSDATETIME(),
-            FechaEnvio = ISNULL(FechaEnvio, SYSDATETIME())   -- aceptada desde BORRADOR: se entregó igual
+        SET Estado = 'ACEPTADA', FechaRespuesta = SYSDATETIME()
         WHERE Id = @CotizacionId;
 
         -- La cotización ya se resolvió: sus recordatorios de seguimiento dejan de tener sentido

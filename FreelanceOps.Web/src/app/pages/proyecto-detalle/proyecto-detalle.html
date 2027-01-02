@@ -25,10 +25,10 @@
 
   <div class="tarjeta">
     <div class="resumen-proyecto">
-      <div><div class="titulo">Cliente</div><div class="valor">{{ p.cliente }}</div></div>
-      <div><div class="titulo">Total</div><div class="valor">{{ p.montoTotal | currency: 'PEN' : 'S/ ' }}</div></div>
-      <div><div class="titulo">Pagado</div><div class="valor">{{ p.pagado | currency: 'PEN' : 'S/ ' }}</div></div>
-      <div><div class="titulo">Saldo</div><div class="valor" [class.vencido]="p.saldo > 0">{{ p.saldo | currency: 'PEN' : 'S/ ' }}</div></div>
+      <div class="caja"><div class="titulo">Cliente</div><div class="valor">{{ p.cliente }}</div><app-ayuda texto="Para quién es este proyecto." /></div>
+      <div class="caja"><div class="titulo">Total</div><div class="valor">{{ p.montoTotal | currency: 'PEN' : 'S/ ' }}</div><app-ayuda texto="Monto acordado: el total de la cotización aceptada." /></div>
+      <div class="caja"><div class="titulo">Pagado</div><div class="valor">{{ p.pagado | currency: 'PEN' : 'S/ ' }}</div><app-ayuda texto="Suma de los pagos registrados, sin contar los anulados." /></div>
+      <div class="caja"><div class="titulo">Saldo</div><div class="valor" [class.vencido]="p.saldo > 0">{{ p.saldo | currency: 'PEN' : 'S/ ' }}</div><app-ayuda texto="Lo que falta cobrar: total menos pagado." /></div>
     </div>
     <p class="sub" style="margin: 1rem 0 0">
       Inicio {{ p.fechaInicio | date: 'dd/MM/yyyy' }}
@@ -45,28 +45,43 @@
         <div class="rejilla">
           <div class="campo" [class.invalido]="invalido(formPago.controls.monto)">
             <label for="monto">Monto (S/) *</label>
-            <input id="monto" type="number" min="0.01" step="0.01" formControlName="monto" />
+            <div class="caja">
+              <input id="monto" type="number" min="0.01" step="0.01" formControlName="monto" />
+              <app-ayuda texto="Cuánto te pagaron. No puede superar el saldo." />
+            </div>
             @if (invalido(formPago.controls.monto)) { <div class="error-campo">Debe ser mayor a 0.</div> }
           </div>
           <div class="campo">
             <label for="fechaPago">Fecha</label>
-            <input id="fechaPago" type="date" formControlName="fecha" />
+            <div class="caja">
+              <input id="fechaPago" type="date" formControlName="fecha" />
+              <app-ayuda texto="Día en que te pagaron. Si lo dejas vacío, se usa hoy." />
+            </div>
           </div>
           <div class="campo">
             <label for="metodo">Método</label>
-            <select id="metodo" formControlName="metodo">
-              @for (m of metodos; track m) { <option [value]="m">{{ m }}</option> }
-            </select>
+            <div class="caja">
+              <select id="metodo" formControlName="metodo">
+                @for (m of metodos; track m) { <option [value]="m">{{ m }}</option> }
+              </select>
+              <app-ayuda texto="Cómo te pagaron." />
+            </div>
           </div>
           <div class="campo">
             <label for="concepto">Concepto</label>
-            <select id="concepto" formControlName="concepto">
-              @for (c of conceptos; track c) { <option [value]="c">{{ c }}</option> }
-            </select>
+            <div class="caja">
+              <select id="concepto" formControlName="concepto">
+                @for (c of conceptos; track c) { <option [value]="c">{{ c }}</option> }
+              </select>
+              <app-ayuda texto="ADELANTO: primer pago. PARCIAL: un pago intermedio. FINAL: el que cancela el saldo." />
+            </div>
           </div>
           <div class="campo ancho">
             <label for="nota">Nota</label>
-            <input id="nota" formControlName="nota" maxlength="300" />
+            <div class="caja">
+              <input id="nota" formControlName="nota" maxlength="300" />
+              <app-ayuda texto="Opcional. Por ejemplo, el número de operación." />
+            </div>
           </div>
         </div>
         <div class="acciones">
@@ -80,9 +95,12 @@
         <form class="tarjeta" [formGroup]="formEstado" (ngSubmit)="cambiarEstado()">
           <h2>Cambiar estado</h2>
           <div class="barra-filtros">
-            <select formControlName="estado" aria-label="Nuevo estado">
-              @for (e of estadosCambiables; track e) { <option [value]="e">{{ e }}</option> }
-            </select>
+            <div class="caja">
+              <select formControlName="estado" aria-label="Nuevo estado">
+                @for (e of estadosCambiables; track e) { <option [value]="e">{{ e }}</option> }
+              </select>
+              <app-ayuda texto="En qué etapa va el trabajo. CANCELADO ya no permite registrar pagos." />
+            </div>
             <button class="btn" type="submit" [disabled]="ocupado()">Aplicar</button>
           </div>
         </form>
@@ -93,19 +111,31 @@
           <div class="rejilla">
             <div class="campo ancho">
               <label for="url">URL en producción</label>
-              <input id="url" formControlName="urlProduccion" maxlength="250" placeholder="https://…" />
+              <div class="caja">
+                <input id="url" formControlName="urlProduccion" maxlength="250" placeholder="https://…" />
+                <app-ayuda texto="Opcional. Dirección donde quedó publicada la web o el sistema." />
+              </div>
             </div>
             <div class="campo">
               <label for="fechaEntrega">Fecha de entrega</label>
-              <input id="fechaEntrega" type="date" formControlName="fechaEntrega" />
+              <div class="caja">
+                <input id="fechaEntrega" type="date" formControlName="fechaEntrega" />
+                <app-ayuda texto="Día en que entregaste. Si lo dejas vacío, se usa hoy." />
+              </div>
             </div>
             <div class="campo" [class.invalido]="invalido(formEntrega.controls.mesesGratis)">
               <label for="meses">Meses gratis (0 a 60)</label>
-              <input id="meses" type="number" min="0" max="60" formControlName="mesesGratis" />
+              <div class="caja">
+                <input id="meses" type="number" min="0" max="60" formControlName="mesesGratis" />
+                <app-ayuda texto="Meses de mantenimiento sin costo desde la entrega. Te avisa en Vencimientos cuando estén por terminar." />
+              </div>
             </div>
             <div class="campo">
               <label for="cuota">Cuota mensual después (S/)</label>
-              <input id="cuota" type="number" min="0" step="0.01" formControlName="cuotaMensual" />
+              <div class="caja">
+                <input id="cuota" type="number" min="0" step="0.01" formControlName="cuotaMensual" />
+                <app-ayuda texto="Opcional. Lo que cobrarás al mes cuando termine el mantenimiento gratis." />
+              </div>
             </div>
           </div>
           <div class="acciones">

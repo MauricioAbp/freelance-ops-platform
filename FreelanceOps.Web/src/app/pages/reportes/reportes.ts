@@ -28,6 +28,24 @@ export class Reportes {
   private readonly maxIngreso = computed(() => Math.max(1, ...this.ingresos().map(i => i.total)));
   private readonly maxVenta = computed(() => Math.max(1, ...this.ventas().map(v => v.montoVendido)));
 
+  // Suma de los meses del año: cuántas cotizaciones enviadas se cerraron
+  protected readonly cierre = computed(() => {
+    const suma = (campo: 'enviadas' | 'aceptadas' | 'rechazadas' | 'vencidas' | 'abiertas') =>
+      this.conversion().reduce((s, c) => s + c[campo], 0);
+    const aceptadas = suma('aceptadas');
+    const rechazadas = suma('rechazadas');
+    const vencidas = suma('vencidas');
+    const resueltas = aceptadas + rechazadas + vencidas;
+    return {
+      enviadas: suma('enviadas'),
+      aceptadas,
+      rechazadas,
+      vencidas,
+      abiertas: suma('abiertas'),
+      tasa: resueltas === 0 ? null : Math.round((100 * aceptadas) / resueltas),
+    };
+  });
+
   constructor() {
     this.cargar();
   }

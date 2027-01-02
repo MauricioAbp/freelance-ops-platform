@@ -145,14 +145,15 @@ public class CicloCotizacionTests
     // ---------- Aceptar (cambios de la fase 1) ----------
 
     [Fact]
-    public async Task Aceptar_DesdeBorrador_TambienRegistraFechaEnvio()
+    public async Task Aceptar_DesdeBorrador_Error50002_YNoCreaProyecto()
     {
         var cot = await BorradorAsync();
 
-        await Bd.AceptarCotizacionAsync(cot);
+        Assert.Equal(50002, await ErrorAsync(() => Bd.AceptarCotizacionAsync(cot)));
 
-        Assert.Equal(1, await Bd.EscalarAsync<int>(
-            "SELECT COUNT(*) FROM dbo.Cotizacion WHERE Id = @cot AND FechaEnvio IS NOT NULL", new { cot }));
+        Assert.Equal("BORRADOR", await EstadoAsync(cot));
+        Assert.Equal(0, await Bd.EscalarAsync<int>(
+            "SELECT COUNT(*) FROM dbo.Proyecto WHERE CotizacionId = @cot", new { cot }));
     }
 
     [Fact]
@@ -250,12 +251,11 @@ public class CicloCotizacionTests
 
         await EnviadaAsync();                                   // queda abierta
         await BorradorAsync();                                  // un borrador no cuenta como enviado
-        await Bd.AceptarCotizacionAsync(await BorradorAsync()); // aceptada directo desde BORRADOR: cuenta como enviada
 
         var despues = await ConversionDelMesAsync();
 
-        Assert.Equal(5, despues.Enviadas - antes.Enviadas);
-        Assert.Equal(2, despues.Aceptadas - antes.Aceptadas);
+        Assert.Equal(4, despues.Enviadas - antes.Enviadas);
+        Assert.Equal(1, despues.Aceptadas - antes.Aceptadas);
         Assert.Equal(1, despues.Rechazadas - antes.Rechazadas);
         Assert.Equal(1, despues.Vencidas - antes.Vencidas);
         Assert.Equal(1, despues.Abiertas - antes.Abiertas);

@@ -14,10 +14,11 @@ import {
   Servicio,
 } from '../../core/models';
 import { ServiciosService } from '../../core/servicios.service';
+import { Ayuda } from '../../shared/ayuda';
 
 @Component({
   selector: 'app-cotizaciones',
-  imports: [ReactiveFormsModule, DatePipe, CurrencyPipe, RouterLink],
+  imports: [ReactiveFormsModule, DatePipe, CurrencyPipe, RouterLink, Ayuda],
   templateUrl: './cotizaciones.html',
 })
 export class Cotizaciones {
@@ -267,8 +268,9 @@ export class Cotizaciones {
       });
   }
 
+  // Solo se acepta lo que ya se envió (la base de datos también lo exige)
   protected puedeAceptar(estado: string): boolean {
-    return estado === 'BORRADOR' || estado === 'ENVIADA';
+    return estado === 'ENVIADA';
   }
 
   // ---------- Enviar ----------

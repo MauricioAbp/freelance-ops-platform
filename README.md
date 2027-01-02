@@ -160,13 +160,12 @@ Los procedimientos que envían, aceptan o rechazan cotizaciones y `sp_RegistrarP
 stateDiagram-v2
     [*] --> BORRADOR
     BORRADOR --> ENVIADA : enviar
-    BORRADOR --> ACEPTADA : aceptar
     ENVIADA --> ACEPTADA : aceptar
     ENVIADA --> RECHAZADA : rechazar
     ENVIADA --> VENCIDA : fin de validez
 ```
 
-La tasa de conversión es `aceptadas / (aceptadas + rechazadas + vencidas)`. Las cotizaciones abiertas no cuentan hasta que se resuelven.
+Solo se puede aceptar una cotización enviada. La tasa de conversión es `aceptadas / (aceptadas + rechazadas + vencidas)`. Las cotizaciones abiertas no cuentan hasta que se resuelven.
 
 ---
 
@@ -225,6 +224,7 @@ sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/0
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/004_prospectos.sql
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/005_historial_y_reportes.sql
 sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/006_usuarios.sql
+sqlcmd -S "localhost\\SQLEXPRESS" -E -C -b -I -f 65001 -i database/migraciones/007_aceptar_solo_enviadas.sql
 ```
 
 > No vuelvas a ejecutar una migración anterior después de una posterior: restauraría versiones antiguas de vistas y procedimientos.

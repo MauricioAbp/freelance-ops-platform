@@ -6,10 +6,11 @@ import { Observable } from 'rxjs';
 import { mensajeDeError } from '../../core/errores';
 import { CONCEPTOS_PAGO, ESTADOS_PROYECTO_CAMBIABLES, METODOS_PAGO, Pago, ProyectoResumen } from '../../core/models';
 import { ProyectosService } from '../../core/proyectos.service';
+import { Ayuda } from '../../shared/ayuda';
 
 @Component({
   selector: 'app-proyecto-detalle',
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, RouterLink],
+  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, RouterLink, Ayuda],
   templateUrl: './proyecto-detalle.html',
 })
 export class ProyectoDetalle {

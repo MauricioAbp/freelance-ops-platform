@@ -25,16 +25,22 @@
     <div class="rejilla" style="margin-bottom: 1rem">
       <div class="campo">
         <label for="cliente">Cliente *</label>
-        <select id="cliente" formControlName="clienteId">
-          <option [ngValue]="0">Elige un cliente…</option>
-          @for (c of clientes(); track c.id) {
-            <option [ngValue]="c.id">{{ c.nombre }}{{ c.empresa ? ' · ' + c.empresa : '' }}</option>
-          }
-        </select>
+        <div class="caja">
+          <select id="cliente" formControlName="clienteId">
+            <option [ngValue]="0">Elige un cliente…</option>
+            @for (c of clientes(); track c.id) {
+              <option [ngValue]="c.id">{{ c.nombre }}{{ c.empresa ? ' · ' + c.empresa : '' }}</option>
+            }
+          </select>
+          <app-ayuda texto="A quién va dirigida la cotización. Sus datos salen en el PDF." />
+        </div>
       </div>
       <div class="campo">
         <label for="descuento">Descuento (S/)</label>
-        <input id="descuento" type="number" min="0" step="0.01" formControlName="descuento" />
+        <div class="caja">
+          <input id="descuento" type="number" min="0" step="0.01" formControlName="descuento" />
+          <app-ayuda texto="Monto en soles que se resta del subtotal. Déjalo en 0 si no hay descuento." />
+        </div>
       </div>
     </div>
 
@@ -42,15 +48,27 @@
     <div formArrayName="items">
       @for (item of items.controls; track item; let i = $index) {
         <div class="fila-item" [formGroupName]="i">
-          <select formControlName="servicioId" [attr.aria-label]="'Servicio del ítem ' + (i + 1)">
-            <option [ngValue]="0">Personalizado</option>
-            @for (s of servicios(); track s.id) {
-              <option [ngValue]="s.id">{{ s.nombre }} — S/ {{ s.precioBase }}</option>
-            }
-          </select>
-          <input formControlName="descripcion" maxlength="300" placeholder="Descripción" aria-label="Descripción" />
-          <input type="number" min="1" max="100" formControlName="cantidad" aria-label="Cantidad" />
-          <input type="number" min="0" step="0.01" formControlName="precioUnitario" placeholder="Precio" aria-label="Precio unitario" />
+          <div class="caja">
+            <select formControlName="servicioId" [attr.aria-label]="'Servicio del ítem ' + (i + 1)">
+              <option [ngValue]="0">Personalizado</option>
+              @for (s of servicios(); track s.id) {
+                <option [ngValue]="s.id">{{ s.nombre }} — S/ {{ s.precioBase }}</option>
+              }
+            </select>
+            <app-ayuda texto="Elige un servicio de tu lista y se rellena su precio. «Personalizado» es para algo que no está en la lista." />
+          </div>
+          <div class="caja">
+            <input formControlName="descripcion" maxlength="300" placeholder="Descripción" aria-label="Descripción" />
+            <app-ayuda texto="Qué se cobra en esta línea. Obligatorio si es Personalizado; si hay un servicio y lo dejas vacío, sale el nombre del servicio." />
+          </div>
+          <div class="caja">
+            <input type="number" min="1" max="100" formControlName="cantidad" aria-label="Cantidad" />
+            <app-ayuda texto="Cuántas unidades de este ítem, de 1 a 100." />
+          </div>
+          <div class="caja">
+            <input type="number" min="0" step="0.01" formControlName="precioUnitario" placeholder="Precio" aria-label="Precio unitario" />
+            <app-ayuda texto="Precio de una unidad en soles. Con un servicio se rellena solo y puedes cambiarlo." />
+          </div>
           <div class="num" style="padding-top: .5rem">{{ subtotalFila(i) | currency: 'PEN' : 'S/ ' }}</div>
           <button class="btn btn-chico btn-peligro" type="button" (click)="quitarItem(i)" [disabled]="items.length === 1" aria-label="Quitar ítem">✕</button>
         </div>
@@ -60,7 +78,10 @@
 
     <div class="campo" style="margin-top: 1rem">
       <label for="obs">Observaciones</label>
-      <textarea id="obs" rows="2" maxlength="1000" formControlName="observaciones"></textarea>
+      <div class="caja">
+        <textarea id="obs" rows="2" maxlength="1000" formControlName="observaciones"></textarea>
+        <app-ayuda texto="Condiciones o notas para toda la cotización, como forma de pago o plazo. Salen en el PDF." />
+      </div>
     </div>
 
     <div class="totales">
@@ -89,11 +110,17 @@
     <div class="rejilla">
       <div class="campo" [class.invalido]="formAceptar.controls.nombreProyecto.invalid && formAceptar.controls.nombreProyecto.touched">
         <label for="nombreProyecto">Nombre del proyecto *</label>
-        <input id="nombreProyecto" formControlName="nombreProyecto" maxlength="150" />
+        <div class="caja">
+          <input id="nombreProyecto" formControlName="nombreProyecto" maxlength="150" />
+          <app-ayuda texto="Nombre con el que verás este trabajo en Proyectos." />
+        </div>
       </div>
       <div class="campo">
         <label for="fechaEstimada">Entrega estimada</label>
-        <input id="fechaEstimada" type="date" formControlName="fechaEntregaEstimada" />
+        <div class="caja">
+          <input id="fechaEstimada" type="date" formControlName="fechaEntregaEstimada" />
+          <app-ayuda texto="Opcional. Fecha en la que planeas entregar el trabajo." />
+        </div>
       </div>
     </div>
     <div class="acciones">
@@ -117,11 +144,17 @@
     <div class="rejilla">
       <div class="campo" [class.invalido]="formEnviar.controls.fechaValidez.invalid && formEnviar.controls.fechaValidez.touched">
         <label for="fechaValidez">Válida hasta *</label>
-        <input id="fechaValidez" type="date" formControlName="fechaValidez" />
+        <div class="caja">
+          <input id="fechaValidez" type="date" formControlName="fechaValidez" />
+          <app-ayuda texto="Último día en que el cliente puede aceptar. Pasada esa fecha, la cotización queda VENCIDA." />
+        </div>
       </div>
       <div class="campo" [class.invalido]="formEnviar.controls.seguimientoDias.invalid">
         <label for="seguimientoDias">Seguimiento en (días)</label>
-        <input id="seguimientoDias" type="number" min="0" max="60" step="1" formControlName="seguimientoDias" />
+        <div class="caja">
+          <input id="seguimientoDias" type="number" min="0" max="60" step="1" formControlName="seguimientoDias" />
+          <app-ayuda texto="En cuántos días se te recuerda en Inicio escribirle al cliente. No envía ni cancela nada." />
+        </div>
         <div class="sub">Te lo recordamos en Inicio. Vacío o 0 = sin recordatorio.</div>
       </div>
     </div>
@@ -144,15 +177,21 @@
     <div class="rejilla">
       <div class="campo">
         <label for="motivo">Motivo *</label>
-        <select id="motivo" formControlName="motivo">
-          @for (m of motivos; track m.valor) {
-            <option [value]="m.valor">{{ m.etiqueta }}</option>
-          }
-        </select>
+        <div class="caja">
+          <select id="motivo" formControlName="motivo">
+            @for (m of motivos; track m.valor) {
+              <option [value]="m.valor">{{ m.etiqueta }}</option>
+            }
+          </select>
+          <app-ayuda texto="Por qué se perdió la venta." />
+        </div>
       </div>
       <div class="campo" [class.invalido]="formRechazar.controls.nota.invalid && formRechazar.controls.nota.touched">
         <label for="nota">Nota (opcional)</label>
-        <input id="nota" formControlName="nota" maxlength="300" />
+        <div class="caja">
+          <input id="nota" formControlName="nota" maxlength="300" />
+          <app-ayuda texto="Opcional. Detalle para recordar después por qué se rechazó." />
+        </div>
       </div>
     </div>
     <div class="acciones">
